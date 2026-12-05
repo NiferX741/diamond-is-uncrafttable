@@ -5,18 +5,30 @@ import io.github.halffocused.diamond_is_uncraftable.entity.stand.*;
 import io.github.halffocused.diamond_is_uncraftable.init.SoundInit;
 import io.github.halffocused.diamond_is_uncraftable.util.frame.*;
 import io.github.halffocused.diamond_is_uncraftable.util.movesets.Move;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.boss.dragon.EnderDragonEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.ServerPlayerEntity;
-import net.minecraft.item.Items;
-import net.minecraft.potion.EffectInstance;
-import net.minecraft.util.*;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.util.math.vector.Vector3d;
-import net.minecraft.util.text.StringTextComponent;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,28 +52,28 @@ public class AttackFramedata {
         attackDuration = attackDurationIn;
     }
 
-    public AttackFramedata addDamageFrame(int tickIn, float damageIn, Vector3d motionIn, double hitBoxRange, int pierce){
+    public AttackFramedata addDamageFrame(int tickIn, float damageIn, Vec3 motionIn, double hitBoxRange, int pierce){
         DamageFrame newFrame = new DamageFrame(tickIn, damageIn, motionIn, hitBoxRange, pierce, true);
         frameList.add(newFrame);
 
         return this;
     }
 
-    public AttackFramedata addDamageFrame(int tickIn, float damageIn, Vector3d motionIn, double hitBoxRange, int pierce, boolean blockable){
+    public AttackFramedata addDamageFrame(int tickIn, float damageIn, Vec3 motionIn, double hitBoxRange, int pierce, boolean blockable){
         DamageFrame newFrame = new DamageFrame(tickIn, damageIn, motionIn, hitBoxRange, pierce, blockable);
         frameList.add(newFrame);
 
         return this;
     }
 
-    public AttackFramedata addRadialDamageFrame(int tickIn, float damageIn, Vector3d motionIn, double range){
+    public AttackFramedata addRadialDamageFrame(int tickIn, float damageIn, Vec3 motionIn, double range){
         RadialDamageFrame newFrame = new RadialDamageFrame(tickIn, damageIn, motionIn, range, true);
         frameList.add(newFrame);
 
         return this;
     }
 
-    public AttackFramedata addRadialDamageFrame(int tickIn, float damageIn, Vector3d motionIn, double range, boolean blockable){
+    public AttackFramedata addRadialDamageFrame(int tickIn, float damageIn, Vec3 motionIn, double range, boolean blockable){
         RadialDamageFrame newFrame = new RadialDamageFrame(tickIn, damageIn, motionIn, range, blockable);
         frameList.add(newFrame);
 
@@ -80,7 +92,7 @@ public class AttackFramedata {
 
         return this;
     }
-    public AttackFramedata addEffectFrame(int tickIn, EffectInstance effectIn, double hitBoxRange){
+    public AttackFramedata addEffectFrame(int tickIn, MobEffectInstance effectIn, double hitBoxRange){
         EffectFrame newFrame = new EffectFrame(tickIn, effectIn, hitBoxRange);
         frameList.add(newFrame);
 
@@ -139,7 +151,7 @@ public class AttackFramedata {
         return isActive;
     }
 
-    public AttackFramedata generateInterval(int intervalStart, int intervalEnd, int intervalSpacing, float damage, Vector3d motionIn, double hitBoxRange, int pierce){
+    public AttackFramedata generateInterval(int intervalStart, int intervalEnd, int intervalSpacing, float damage, Vec3 motionIn, double hitBoxRange, int pierce){
 
         int intervalTicker = intervalStart;
         while (intervalTicker <= intervalEnd){
@@ -152,7 +164,7 @@ public class AttackFramedata {
         return this;
     }
 
-    public AttackFramedata generateRadialInterval(int intervalStart, int intervalEnd, int intervalSpacing, float damage, Vector3d motionIn, double hitBoxRange){
+    public AttackFramedata generateRadialInterval(int intervalStart, int intervalEnd, int intervalSpacing, float damage, Vec3 motionIn, double hitBoxRange){
 
         int intervalTicker = intervalStart;
         while (intervalTicker <= intervalEnd){

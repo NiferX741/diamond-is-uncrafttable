@@ -1,2 +1,4 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+*.glb linguist-vendored
+*.png linguist-vendored
+*.ogg linguist-vendored
+*.zip linguist-vendored

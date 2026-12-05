@@ -1,7 +1,6 @@
 package io.github.halffocused.diamond_is_uncraftable.client.entity.model;
 
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.attack.SilverChariotSwordEntity;
-import net.minecraft.client.renderer.model.ModelRenderer;
 
 public class SilverChariotSwordModel extends AbstractStandAttackModel<SilverChariotSwordEntity> {
     private final ModelRenderer Sword;

@@ -1,10 +1,9 @@
 package io.github.halffocused.diamond_is_uncraftable.client.entity.model;
 
 import com.google.common.annotations.VisibleForTesting;
-import com.mojang.blaze3d.matrix.MatrixStack;
-import com.mojang.blaze3d.vertex.IVertexBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.AbstractStandEntity;
-import net.minecraft.client.renderer.model.ModelRenderer;
 
 /**
  * A default Stand model to be used for testing, will not be used in any release.
@@ -121,7 +120,7 @@ public class DefaultStandModel<T extends AbstractStandEntity> extends AbstractSt
     }
 
     @Override
-    public void render(MatrixStack matrixStack, IVertexBuilder buffer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+    public void renderToBuffer(PoseStack matrixStack, VertexConsumer buffer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
         DefaultStandModel.render(matrixStack, buffer, packedLight, packedOverlay); //No need for RGB.
     }
 

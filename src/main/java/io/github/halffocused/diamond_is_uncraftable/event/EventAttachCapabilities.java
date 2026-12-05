@@ -2,12 +2,12 @@ package io.github.halffocused.diamond_is_uncraftable.event;
 
 import io.github.halffocused.diamond_is_uncraftable.DiamondIsUncraftable;
 import io.github.halffocused.diamond_is_uncraftable.capability.*;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ResourceLocation;
-import net.minecraft.world.World;
-import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraftforge.event.AttachCapabilitiesEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -28,9 +28,9 @@ public class EventAttachCapabilities {
 
     @SubscribeEvent
     public static void attachCapability(AttachCapabilitiesEvent<Entity> event) {
-        if (event.getObject() instanceof PlayerEntity) {
-            event.addCapability(STAND_CAPABILITY, new Stand((PlayerEntity) event.getObject()));
-            event.addCapability(STAND_PLAYER_EFFECTS_CAPABILITY, new StandPlayerEffects((PlayerEntity) event.getObject()));
+        if (event.getObject() instanceof Player) {
+            event.addCapability(STAND_CAPABILITY, new Stand((Player) event.getObject()));
+            event.addCapability(STAND_PLAYER_EFFECTS_CAPABILITY, new StandPlayerEffects((Player) event.getObject()));
         }
         event.addCapability(TIMESTOP_CAPABILITY, new Timestop(event.getObject()));
         event.addCapability(BITES_THE_DUST_CAPABILITY, new BitesTheDustCapability(event.getObject()));
@@ -39,22 +39,22 @@ public class EventAttachCapabilities {
     }
 
     @SubscribeEvent
-    public static void attachChunkCapability(AttachCapabilitiesEvent<Chunk> event) {
-        Chunk chunk = event.getObject();
+    public static void attachChunkCapability(AttachCapabilitiesEvent<LevelChunk> event) {
+        LevelChunk chunk = event.getObject();
         if (chunk == null) return;
-        event.addCapability(STAND_CHUNK_EFFECTS_CAPABILITY, new StandChunkEffects(chunk.getWorld(), chunk.getPos()));
+        event.addCapability(STAND_CHUNK_EFFECTS_CAPABILITY, new StandChunkEffects(chunk.getLevel(), chunk.getPos()));
     }
 
     @SubscribeEvent
-    public static void attachTileEntityCapability(AttachCapabilitiesEvent<TileEntity> event) {
-        TileEntity tileEntity = event.getObject();
+    public static void attachTileEntityCapability(AttachCapabilitiesEvent<BlockEntity> event) {
+        BlockEntity tileEntity = event.getObject();
         if (tileEntity == null) return;
         event.addCapability(STAND_TILE_ENTITY_EFFECTS_CAPABILITY, new StandTileEntityEffects(tileEntity));
     }
 
     @SubscribeEvent
-    public static void attachWorldCapability(AttachCapabilitiesEvent<World> event) {
-        World world = event.getObject();
+    public static void attachWorldCapability(AttachCapabilitiesEvent<Level> event) {
+        Level world = event.getObject();
         if (world == null) return;
         event.addCapability(STAND_PER_WORLD_CAPABILITY, new StandPerWorldCapability(world));
         event.addCapability(WORLD_TIMESTOP_CAPABILITY, new WorldTimestopCapability(world));

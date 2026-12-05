@@ -2,22 +2,21 @@ package io.github.halffocused.diamond_is_uncraftable.capability;
 
 import io.github.halffocused.diamond_is_uncraftable.DiamondIsUncraftable;
 import io.github.halffocused.diamond_is_uncraftable.network.message.server.SSyncStandChunkEffectCapabilityPacket;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.nbt.INBT;
-import net.minecraft.nbt.ListNBT;
-import net.minecraft.util.Direction;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.World;
-import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.core.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.CapabilityInject;
 import net.minecraftforge.common.capabilities.CapabilityManager;
+import net.minecraftforge.common.capabilities.CapabilityToken;
 import net.minecraftforge.common.capabilities.ICapabilitySerializable;
-import net.minecraftforge.common.util.Constants;
 import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.fml.network.PacketDistributor;
+import net.minecraftforge.network.PacketDistributor;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -30,51 +29,51 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import static io.github.halffocused.diamond_is_uncraftable.util.Util.Null;
 
-public class StandChunkEffects implements ICapabilitySerializable<INBT> {
-    @CapabilityInject(StandChunkEffects.class)
-    public static final Capability<StandChunkEffects> STAND_CHUNK_EFFECTS = Null();
+public class StandChunkEffects implements ICapabilitySerializable<Tag> {
+    public static final Capability<StandChunkEffects> STAND_CHUNK_EFFECTS = CapabilityManager.get(new CapabilityToken<>(){});
+    public static CapStorage<StandChunkEffects> STORAGE;
     private final ChunkPos chunk;
-    private final World world;
+    private final Level world;
     private LazyOptional<StandChunkEffects> holder = LazyOptional.of(() -> new StandChunkEffects(getWorld(), getChunk()));
     private Map<UUID, BlockPos> bombs = new ConcurrentHashMap<>();
     private Map<UUID, ArrayBlockingQueue<BlockPos>> soundEffects = new ConcurrentHashMap<>();
     private List<BlockPos> destroyedPositions = new ArrayList<>();
 
-    public StandChunkEffects(World world, ChunkPos chunk) {
+    public StandChunkEffects(Level world, ChunkPos chunk) {
         this.world = world;
         this.chunk = chunk;
     }
 
-    public static LazyOptional<StandChunkEffects> getLazyOptional(Chunk chunk) {
+    public static LazyOptional<StandChunkEffects> getLazyOptional(LevelChunk chunk) {
         return chunk.getCapability(STAND_CHUNK_EFFECTS);
     }
 
-    public static StandChunkEffects getCapabilityFromChunk(Chunk chunk) {
-        return getLazyOptional(chunk).orElse(new StandChunkEffects(chunk.getWorld(), chunk.getPos()));
+    public static StandChunkEffects getCapabilityFromChunk(LevelChunk chunk) {
+        return getLazyOptional(chunk).orElse(new StandChunkEffects(chunk.getLevel(), chunk.getPos()));
     }
 
     public static void register() {
-        CapabilityManager.INSTANCE.register(StandChunkEffects.class, new Capability.IStorage<StandChunkEffects>() {
+        STORAGE = new CapStorage<StandChunkEffects>() {
             @Override
-            public INBT writeNBT(Capability<StandChunkEffects> capability, StandChunkEffects instance, Direction side) {
-                CompoundNBT nbt = new CompoundNBT();
-                ListNBT bombList = new ListNBT();
+            public Tag writeNBT(Capability<StandChunkEffects> capability, StandChunkEffects instance, Direction side) {
+                CompoundTag nbt = new CompoundTag();
+                ListTag bombList = new ListTag();
                 instance.bombs.forEach(((uuid, pos) -> {
-                    CompoundNBT compoundNBT = new CompoundNBT();
-                    compoundNBT.putUniqueId("standUser", uuid);
+                    CompoundTag compoundNBT = new CompoundTag();
+                    compoundNBT.putUUID("standUser", uuid);
                     compoundNBT.putDouble("blockPosX", pos.getX());
                     compoundNBT.putDouble("blockPosY", pos.getY());
                     compoundNBT.putDouble("blockPosZ", pos.getZ());
                     bombList.add(compoundNBT);
                 }));
                 nbt.put("bombs", bombList);
-                ListNBT soundList = new ListNBT();
+                ListTag soundList = new ListTag();
                 instance.soundEffects.forEach(((uuid, list) -> {
-                    CompoundNBT compoundNBT = new CompoundNBT();
-                    compoundNBT.putUniqueId("standUser", uuid);
-                    ListNBT listNBT = new ListNBT();
+                    CompoundTag compoundNBT = new CompoundTag();
+                    compoundNBT.putUUID("standUser", uuid);
+                    ListTag listNBT = new ListTag();
                     list.forEach(pos -> {
-                        CompoundNBT compound = new CompoundNBT();
+                        CompoundTag compound = new CompoundTag();
                         compound.putDouble("blockPosX", pos.getX());
                         compound.putDouble("blockPosY", pos.getY());
                         compound.putDouble("blockPosZ", pos.getZ());
@@ -84,9 +83,9 @@ public class StandChunkEffects implements ICapabilitySerializable<INBT> {
                     soundList.add(compoundNBT);
                 }));
                 nbt.put("sounds", soundList);
-                ListNBT positionList = new ListNBT();
+                ListTag positionList = new ListTag();
                 instance.destroyedPositions.forEach(pos -> {
-                    CompoundNBT compoundNBT = new CompoundNBT();
+                    CompoundTag compoundNBT = new CompoundTag();
                     compoundNBT.putDouble("blockPosX", pos.getX());
                     compoundNBT.putDouble("blockPosY", pos.getY());
                     compoundNBT.putDouble("blockPosZ", pos.getZ());
@@ -97,45 +96,45 @@ public class StandChunkEffects implements ICapabilitySerializable<INBT> {
             }
 
             @Override
-            public void readNBT(Capability<StandChunkEffects> capability, StandChunkEffects instance, Direction side, INBT nbt) {
-                CompoundNBT compoundNBT = (CompoundNBT) nbt;
-                compoundNBT.getList("bombs", Constants.NBT.TAG_COMPOUND).forEach(compound -> {
-                    if (compound instanceof CompoundNBT && ((CompoundNBT) compound).contains("blockPosX"))
-                        instance.bombs.put(compoundNBT.getUniqueId("standUser"), new BlockPos(((CompoundNBT) compound).getDouble("blockPosX"), ((CompoundNBT) compound).getDouble("blockPosY"), ((CompoundNBT) compound).getDouble("blockPosZ")));
+            public void readNBT(Capability<StandChunkEffects> capability, StandChunkEffects instance, Direction side, Tag nbt) {
+                CompoundTag compoundNBT = (CompoundTag) nbt;
+                compoundNBT.getList("bombs", Tag.TAG_COMPOUND).forEach(compound -> {
+                    if (compound instanceof CompoundTag && ((CompoundTag) compound).contains("blockPosX"))
+                        instance.bombs.put(compoundNBT.getUUID("standUser"), new BlockPos(((CompoundTag) compound).getDouble("blockPosX"), ((CompoundTag) compound).getDouble("blockPosY"), ((CompoundTag) compound).getDouble("blockPosZ")));
                 });
-                compoundNBT.getList("sounds", Constants.NBT.TAG_COMPOUND).forEach(compound -> {
-                    if (compound instanceof CompoundNBT && ((CompoundNBT) compound).contains("standUser")) {
+                compoundNBT.getList("sounds", Tag.TAG_COMPOUND).forEach(compound -> {
+                    if (compound instanceof CompoundTag && ((CompoundTag) compound).contains("standUser")) {
                         ArrayBlockingQueue<BlockPos> list = new ArrayBlockingQueue<>(1000);
-                        ((CompoundNBT) compound).getList("blockPosList", Constants.NBT.TAG_COMPOUND).forEach(inbt -> {
-                            if (inbt instanceof CompoundNBT && ((CompoundNBT) inbt).contains("blockPosX"))
-                                list.add(new BlockPos(((CompoundNBT) compound).getDouble("blockPosX"), ((CompoundNBT) compound).getDouble("blockPosY"), ((CompoundNBT) compound).getDouble("blockPosZ")));
+                        ((CompoundTag) compound).getList("blockPosList", Tag.TAG_COMPOUND).forEach(inbt -> {
+                            if (inbt instanceof CompoundTag && ((CompoundTag) inbt).contains("blockPosX"))
+                                list.add(new BlockPos(((CompoundTag) compound).getDouble("blockPosX"), ((CompoundTag) compound).getDouble("blockPosY"), ((CompoundTag) compound).getDouble("blockPosZ")));
                         });
-                        instance.soundEffects.put(compoundNBT.getUniqueId("standUser"), list);
+                        instance.soundEffects.put(compoundNBT.getUUID("standUser"), list);
                     }
                 });
-                compoundNBT.getList("positions", Constants.NBT.TAG_COMPOUND).forEach(compound -> {
-                    if (compound instanceof CompoundNBT && ((CompoundNBT) compound).contains("blockPosX"))
-                        instance.destroyedPositions.add(new BlockPos(((CompoundNBT) compound).getDouble("blockPosX"), ((CompoundNBT) compound).getDouble("blockPosY"), ((CompoundNBT) compound).getDouble("blockPosZ")));
+                compoundNBT.getList("positions", Tag.TAG_COMPOUND).forEach(compound -> {
+                    if (compound instanceof CompoundTag && ((CompoundTag) compound).contains("blockPosX"))
+                        instance.destroyedPositions.add(new BlockPos(((CompoundTag) compound).getDouble("blockPosX"), ((CompoundTag) compound).getDouble("blockPosY"), ((CompoundTag) compound).getDouble("blockPosZ")));
                 });
             }
-        }, () -> new StandChunkEffects(Null(), Null()));
+        };
     }
 
     public ChunkPos getChunk() {
         return chunk;
     }
 
-    public World getWorld() {
+    public Level getWorld() {
         return world;
     }
 
-    public void addBombPos(PlayerEntity player, BlockPos blockPos) {
-        bombs.put(player.getUniqueID(), blockPos);
+    public void addBombPos(Player player, BlockPos blockPos) {
+        bombs.put(player.getUUID(), blockPos);
         onDataUpdated();
     }
 
-    public void removeBombPos(PlayerEntity player) {
-        bombs.remove(player.getUniqueID());
+    public void removeBombPos(Player player) {
+        bombs.remove(player.getUUID());
         onDataUpdated();
     }
 
@@ -147,18 +146,18 @@ public class StandChunkEffects implements ICapabilitySerializable<INBT> {
         return soundEffects;
     }
 
-    public void addSoundEffect(PlayerEntity player, BlockPos pos) {
-        if (!soundEffects.containsKey(player.getUniqueID())) {
+    public void addSoundEffect(Player player, BlockPos pos) {
+        if (!soundEffects.containsKey(player.getUUID())) {
             ArrayBlockingQueue<BlockPos> list = new ArrayBlockingQueue<>(1000);
             list.add(pos);
-            soundEffects.put(player.getUniqueID(), list);
+            soundEffects.put(player.getUUID(), list);
         } else
-            soundEffects.get(player.getUniqueID()).add(pos);
+            soundEffects.get(player.getUUID()).add(pos);
         onDataUpdated();
     }
 
-    public void removeSoundEffect(PlayerEntity player, BlockPos pos) {
-        soundEffects.get(player.getUniqueID()).remove(pos);
+    public void removeSoundEffect(Player player, BlockPos pos) {
+        soundEffects.get(player.getUUID()).remove(pos);
         onDataUpdated();
     }
 
@@ -177,10 +176,10 @@ public class StandChunkEffects implements ICapabilitySerializable<INBT> {
     }
 
     private void onDataUpdated() {
-        if (world.isRemote) return;
-        if (world.getChunkProvider().isChunkLoaded(chunk)) {
-            Chunk chunk = world.getChunk(this.chunk.x, this.chunk.z);
-            chunk.markDirty();
+        if (world.isClientSide) return;
+        if (world.getChunkSource().hasChunk(chunk.x, chunk.z)) {
+            LevelChunk chunk = world.getChunk(this.chunk.x, this.chunk.z);
+            chunk.setUnsaved(true);
             DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_CHUNK.with(() -> chunk), new SSyncStandChunkEffectCapabilityPacket(this));
         }
     }
@@ -192,12 +191,12 @@ public class StandChunkEffects implements ICapabilitySerializable<INBT> {
     }
 
     @Override
-    public INBT serializeNBT() {
-        return STAND_CHUNK_EFFECTS.getStorage().writeNBT(STAND_CHUNK_EFFECTS, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null);
+    public Tag serializeNBT() {
+        return STORAGE.writeNBT(STAND_CHUNK_EFFECTS, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null);
     }
 
     @Override
-    public void deserializeNBT(INBT nbt) {
-        STAND_CHUNK_EFFECTS.getStorage().readNBT(STAND_CHUNK_EFFECTS, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null, nbt);
+    public void deserializeNBT(Tag nbt) {
+        STORAGE.readNBT(STAND_CHUNK_EFFECTS, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null, nbt);
     }
 }

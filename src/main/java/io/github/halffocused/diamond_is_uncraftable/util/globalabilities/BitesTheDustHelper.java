@@ -1,26 +1,27 @@
 package io.github.halffocused.diamond_is_uncraftable.util.globalabilities;
 
 import io.github.halffocused.diamond_is_uncraftable.capability.*;
+import io.github.halffocused.diamond_is_uncraftable.util.Util;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.AbstractStandEntity;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.KillerQueenBitesTheDustEntity;
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.MobEntity;
-import net.minecraft.entity.item.ItemEntity;
-import net.minecraft.entity.item.TNTEntity;
-import net.minecraft.entity.item.minecart.TNTMinecartEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.tileentity.LockableTileEntity;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.SoundCategory;
-import net.minecraft.util.SoundEvents;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.vector.Vector3d;
-import net.minecraft.world.Explosion;
-import net.minecraft.world.World;
-import net.minecraft.world.server.ServerWorld;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.entity.vehicle.MinecartTNT;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -35,9 +36,9 @@ public class BitesTheDustHelper {
     public static boolean bitesTheDustActive = false;
     public static int bitesTheDustTicks = -1;
     public static long activatedDayTime = -1;
-    public static ServerWorld bitesTheDustWorld = null;
-    public static PlayerEntity bitesTheDustPlayer = null;
-    public static PlayerEntity previousBitesTheDustPlayer = null;
+    public static ServerLevel bitesTheDustWorld = null;
+    public static Player bitesTheDustPlayer = null;
+    public static Player previousBitesTheDustPlayer = null;
     public static ArrayList<LivingEntity> killedEntities = new ArrayList<>();
     public static ArrayList<ItemEntity> pickedUpItems = new ArrayList<>();
     public static ArrayList<FatedDeath> fatedDeaths = new ArrayList<>();
@@ -47,7 +48,7 @@ public class BitesTheDustHelper {
         bitesTheDustPlayer = standEntity.getMaster();
         bitesTheDustTicks = BITES_THE_DUST_DURATION;
         bitesTheDustActive = true;
-        bitesTheDustWorld = (ServerWorld) standEntity.world;
+        bitesTheDustWorld = (ServerLevel) standEntity.level;
         activatedDayTime = bitesTheDustWorld.getDayTime();
 
 
@@ -56,49 +57,49 @@ public class BitesTheDustHelper {
          * Players also have their inventories and Ender Chests saved.
          */
 
-        bitesTheDustWorld.getEntities()
+        java.util.stream.StreamSupport.stream(bitesTheDustWorld.getAllEntities().spliterator(), false)
                 .filter(entity -> !(entity instanceof AbstractStandEntity))
                 .forEach(entity -> BitesTheDustCapability.getLazyOptional(entity).ifPresent(bitesTheDustCapability -> {
                     if(bitesTheDustCapability.isEmpty()){
-                        bitesTheDustCapability.setPosition(entity.getPosX(), entity.getPosY(), entity.getPosZ());
-                        bitesTheDustCapability.setMotion(entity.getMotion().getX(), entity.getMotion().getY(), entity.getMotion().getZ());
-                        bitesTheDustCapability.setRotation(entity.rotationYaw, entity.rotationPitch, entity.getRotationYawHead());
+                        bitesTheDustCapability.setPos(entity.getX(), entity.getY(), entity.getZ());
+                        bitesTheDustCapability.setDeltaMovement(entity.getDeltaMovement().x, entity.getDeltaMovement().y, entity.getDeltaMovement().z);
+                        bitesTheDustCapability.setRot(entity.getYRot(), entity.getXRot(), entity.getYHeadRot());
                         bitesTheDustCapability.setFallDistance(entity.fallDistance);
-                        bitesTheDustCapability.setFire(entity.getFireTimer());
+                        bitesTheDustCapability.setFire(entity.getRemainingFireTicks());
                         if(entity instanceof LivingEntity) {
                             bitesTheDustCapability.setHealth(((LivingEntity) entity).getHealth());
-                            if(entity instanceof PlayerEntity){
+                            if(entity instanceof Player){
                                 bitesTheDustCapability.setIsMaster(entity.equals(bitesTheDustPlayer));
-                                bitesTheDustCapability.setHunger(((PlayerEntity) entity).getFoodStats().getFoodLevel());
+                                bitesTheDustCapability.setHunger(((Player) entity).getFoodData().getFoodLevel());
                             }
                         }
-                        if (entity instanceof TNTEntity)
-                            bitesTheDustCapability.setFuse(((TNTEntity) entity).getFuse());
-                        if (entity instanceof TNTMinecartEntity)
-                            bitesTheDustCapability.setFuse(((TNTMinecartEntity) entity).minecartTNTFuse);
+                        if (entity instanceof PrimedTnt)
+                            bitesTheDustCapability.setFuse(((PrimedTnt) entity).getFuse());
+                        if (entity instanceof MinecartTNT)
+                            bitesTheDustCapability.setFuse(Util.getIntField((MinecartTNT) entity, "fuse"));
                         if (entity instanceof ItemEntity)
-                            bitesTheDustCapability.setAge(((ItemEntity) entity).age);
+                            bitesTheDustCapability.setAge(Util.getIntField((ItemEntity) entity, "age"));
                     }
 
-                    if (entity instanceof PlayerEntity)
-                        StandPlayerEffects.getLazyOptional((PlayerEntity) entity).ifPresent(standPlayerEffects -> {
-                            for (int i = 0; i < ((PlayerEntity) entity).inventory.mainInventory.size(); i++) {
-                                ItemStack stack = ((PlayerEntity) entity).inventory.mainInventory.get(i);
+                    if (entity instanceof Player)
+                        StandPlayerEffects.getLazyOptional((Player) entity).ifPresent(standPlayerEffects -> {
+                            for (int i = 0; i < ((Player) entity).getInventory().items.size(); i++) {
+                                ItemStack stack = ((Player) entity).getInventory().items.get(i);
                                 if (!stack.isEmpty())
                                     standPlayerEffects.getMainInventory().set(i, stack.copy());
                             }
-                            for (int i = 0; i < ((PlayerEntity) entity).inventory.armorInventory.size(); i++) {
-                                ItemStack stack = ((PlayerEntity) entity).inventory.armorInventory.get(i);
+                            for (int i = 0; i < ((Player) entity).getInventory().armor.size(); i++) {
+                                ItemStack stack = ((Player) entity).getInventory().armor.get(i);
                                 if (!stack.isEmpty())
                                     standPlayerEffects.getArmorInventory().set(i, stack.copy());
                             }
-                            for (int i = 0; i < ((PlayerEntity) entity).inventory.offHandInventory.size(); i++) {
-                                ItemStack stack = ((PlayerEntity) entity).inventory.offHandInventory.get(i);
+                            for (int i = 0; i < ((Player) entity).getInventory().offhand.size(); i++) {
+                                ItemStack stack = ((Player) entity).getInventory().offhand.get(i);
                                 if (!stack.isEmpty())
                                     standPlayerEffects.getOffHandInventory().set(i, stack.copy());
                             }
-                            for (int i = 0; i < ((PlayerEntity) entity).getInventoryEnderChest().getSizeInventory(); i++) {
-                                ItemStack stack = ((PlayerEntity) entity).getInventoryEnderChest().getStackInSlot(i);
+                            for (int i = 0; i < ((Player) entity).getEnderChestInventory().getContainerSize(); i++) {
+                                ItemStack stack = ((Player) entity).getEnderChestInventory().getItem(i);
                                 if (!stack.isEmpty())
                                     standPlayerEffects.getEnderChestInventory().set(i, stack.copy());
                             }
@@ -109,10 +110,10 @@ public class BitesTheDustHelper {
          * Save the contents of all loaded LockableTileEntities.
          */
 
-        bitesTheDustWorld.loadedTileEntityList.forEach(tileEntity -> StandTileEntityEffects.getLazyOptional(tileEntity).ifPresent(standTileEntityEffects -> {
-                    if (tileEntity instanceof LockableTileEntity)
-                        for (int i = 0; i < ((LockableTileEntity) tileEntity).getSizeInventory(); i++) {
-                            ItemStack stack = ((LockableTileEntity) tileEntity).getStackInSlot(i);
+        Util.loadedBlockEntities(bitesTheDustWorld).forEach(tileEntity -> StandTileEntityEffects.getLazyOptional(tileEntity).ifPresent(standTileEntityEffects -> {
+                    if (tileEntity instanceof BaseContainerBlockEntity)
+                        for (int i = 0; i < ((BaseContainerBlockEntity) tileEntity).getContainerSize(); i++) {
+                            ItemStack stack = ((BaseContainerBlockEntity) tileEntity).getItem(i);
                             if (!stack.isEmpty())
                                 standTileEntityEffects.getChestInventory().set(i, stack.copy());
                         }
@@ -126,22 +127,22 @@ public class BitesTheDustHelper {
 
         for(LivingEntity entity : killedEntities){
             entity.setHealth(entity.getMaxHealth());
-            Vector3d position = null;
+            Vec3 position = null;
             for(FatedDeath fatedDeath : fatedDeaths){
                 if(fatedDeath.entity.equals(entity)){
                     position = fatedDeath.position;
                 }
             }
             if(position != null){
-                entity.setPositionAndUpdate(position.getX(), position.getY(), position.getZ());
+                entity.teleportTo(position.x, position.y, position.z);
             }
-            entity.removed = false;
-            bitesTheDustWorld.addEntity(entity);
+            Util.revive(entity);
+            bitesTheDustWorld.addFreshEntity(entity);
         }
 
         for(ItemEntity itemEntity : pickedUpItems){
-            itemEntity.removed = false;
-            bitesTheDustWorld.addEntity(itemEntity);
+            Util.revive(itemEntity);
+            bitesTheDustWorld.addFreshEntity(itemEntity);
         }
         pickedUpItems.clear();
 
@@ -149,22 +150,22 @@ public class BitesTheDustHelper {
 
         killedEntities.clear();
 
-        bitesTheDustWorld.getEntities()
+        java.util.stream.StreamSupport.stream(bitesTheDustWorld.getAllEntities().spliterator(), false)
                 .filter(entity -> !(entity instanceof AbstractStandEntity))
                 .forEach(entity -> BitesTheDustCapability.getLazyOptional(entity).ifPresent(bitesTheDustCapability -> {
 
-                    if(bitesTheDustCapability.isEmpty() && !(entity instanceof PlayerEntity)){ //remove all non-player entities that weren't there when BTD started.
-                        entity.remove();
+                    if(bitesTheDustCapability.isEmpty() && !(entity instanceof Player)){ //remove all non-player entities that weren't there when BTD started.
+                        entity.discard();
                     }else {
-                        entity.setPositionAndUpdate(bitesTheDustCapability.getPosX(), bitesTheDustCapability.getPosY(), bitesTheDustCapability.getPosZ());
+                        entity.teleportTo(bitesTheDustCapability.getX(), bitesTheDustCapability.getY(), bitesTheDustCapability.getZ());
 
-                        entity.rotationYaw = bitesTheDustCapability.getRotationYaw();
-                        entity.rotationPitch = bitesTheDustCapability.getRotationPitch();
-                        entity.setRotationYawHead(bitesTheDustCapability.getRotationYawHead());
+                        entity.setYRot(bitesTheDustCapability.getRotationYaw());
+                        entity.setXRot(bitesTheDustCapability.getRotationPitch());
+                        entity.setYHeadRot(bitesTheDustCapability.getYHeadRot());
 
-                        entity.setMotion(0, 0, 0);
+                        entity.setDeltaMovement(0, 0, 0);
                         entity.fallDistance = bitesTheDustCapability.getFallDistance();
-                        entity.setFire(bitesTheDustCapability.getFire());
+                        entity.setSecondsOnFire(bitesTheDustCapability.getFire());
 
                         if(bitesTheDustCapability.getFateTicks() != 0){
                             StandEffects.getCapabilityFromEntity(entity).setRemainingTicks(bitesTheDustCapability.getFateTicks());
@@ -174,27 +175,27 @@ public class BitesTheDustHelper {
                             if (!standEffects.getAlteredTileEntities().isEmpty())
                                 standEffects.getAlteredTileEntities().forEach((pos, blockPosList) ->
                                         blockPosList.forEach(blockPos -> {
-                                            if (bitesTheDustWorld.getChunkProvider().isChunkLoaded(pos))
-                                                bitesTheDustWorld.getChunkProvider().forceChunk(pos, true);
-                                            TileEntity tileEntity = bitesTheDustWorld.getTileEntity(blockPos);
-                                            if (!(tileEntity instanceof LockableTileEntity)) return;
+                                            if (bitesTheDustWorld.getChunkSource().hasChunk(pos.x, pos.z))
+                                                bitesTheDustWorld.getChunkSource().updateChunkForced(pos, true);
+                                            BlockEntity tileEntity = bitesTheDustWorld.getBlockEntity(blockPos);
+                                            if (!(tileEntity instanceof BaseContainerBlockEntity)) return;
                                             StandTileEntityEffects.getLazyOptional(tileEntity).ifPresent(standTileEntityEffects -> {
-                                                ((LockableTileEntity) tileEntity).clear();
+                                                ((BaseContainerBlockEntity) tileEntity).clearContent();
                                                 for (int i = 0; i < standTileEntityEffects.getChestInventory().size(); i++) {
                                                     ItemStack stack = standTileEntityEffects.getChestInventory().get(i);
-                                                    ((LockableTileEntity) tileEntity).setInventorySlotContents(i, stack);
+                                                    ((BaseContainerBlockEntity) tileEntity).setItem(i, stack);
                                                     standTileEntityEffects.getChestInventory().set(i, ItemStack.EMPTY);
                                                 }
-                                                tileEntity.markDirty();
+                                                tileEntity.setChanged();
                                             });
                                         }));
                             if (!standEffects.getDestroyedBlocks().isEmpty()) {
                                 Map<BlockPos, BlockState> removalMap = new ConcurrentHashMap<>();
                                 standEffects.getDestroyedBlocks().forEach((pos, list) -> {
                                     list.forEach((blockPos, blockState) -> {
-                                        if (bitesTheDustWorld.getChunkProvider().isChunkLoaded(pos))
-                                            bitesTheDustWorld.getChunkProvider().forceChunk(pos, true);
-                                        bitesTheDustWorld.setBlockState(blockPos, blockState);
+                                        if (bitesTheDustWorld.getChunkSource().hasChunk(pos.x, pos.z))
+                                            bitesTheDustWorld.getChunkSource().updateChunkForced(pos, true);
+                                        bitesTheDustWorld.setBlock(blockPos, blockState, 3);
                                         removalMap.put(blockPos, blockState);
                                     });
                                     if (!removalMap.isEmpty())
@@ -202,7 +203,7 @@ public class BitesTheDustHelper {
                                 });
                             }
                             if (standEffects.getBitesTheDustPos() != BlockPos.ZERO) {
-                                entity.setPositionAndUpdate(standEffects.getBitesTheDustPos().getX(), standEffects.getBitesTheDustPos().getY(), standEffects.getBitesTheDustPos().getZ());
+                                entity.teleportTo(standEffects.getBitesTheDustPos().getX(), standEffects.getBitesTheDustPos().getY(), standEffects.getBitesTheDustPos().getZ());
                                 standEffects.setBitesTheDustPos(BlockPos.ZERO);
                             }
                         });
@@ -210,56 +211,56 @@ public class BitesTheDustHelper {
                         if (entity instanceof LivingEntity) {
                             ((LivingEntity) entity).setHealth(bitesTheDustCapability.getHealth());
 
-                            if (entity instanceof PlayerEntity) {
-                                Stand.getLazyOptional(((PlayerEntity) entity)).ifPresent(stand -> {
+                            if (entity instanceof Player) {
+                                Stand.getLazyOptional(((Player) entity)).ifPresent(stand -> {
                                     stand.setBitesTheDustEffectTicker(45);
                                 });
-                                ((PlayerEntity) entity).getFoodStats().setFoodLevel(bitesTheDustCapability.getHunger());
-                                StandPlayerEffects.getLazyOptional((PlayerEntity) entity).ifPresent(standPlayerEffects -> {
-                                    ((PlayerEntity) entity).inventory.clear();
+                                ((Player) entity).getFoodData().setFoodLevel(bitesTheDustCapability.getHunger());
+                                StandPlayerEffects.getLazyOptional((Player) entity).ifPresent(standPlayerEffects -> {
+                                    ((Player) entity).getInventory().clearContent();
                                     for (int i = 0; i < standPlayerEffects.getMainInventory().size(); i++) {
                                         ItemStack stack = standPlayerEffects.getMainInventory().get(i);
-                                        ((PlayerEntity) entity).inventory.setInventorySlotContents(i, stack);
+                                        ((Player) entity).getInventory().setItem(i, stack);
                                         standPlayerEffects.getMainInventory().set(i, ItemStack.EMPTY);
                                     }
                                     for (int i = 0; i < standPlayerEffects.getArmorInventory().size(); i++) {
                                         ItemStack stack = standPlayerEffects.getArmorInventory().get(i);
-                                        ((PlayerEntity) entity).inventory.setInventorySlotContents(i + 36, stack);
+                                        ((Player) entity).getInventory().setItem(i + 36, stack);
                                         standPlayerEffects.getArmorInventory().set(i, ItemStack.EMPTY);
                                     }
                                     for (int i = 0; i < standPlayerEffects.getOffHandInventory().size(); i++) {
                                         ItemStack stack = standPlayerEffects.getOffHandInventory().get(i);
-                                        ((PlayerEntity) entity).inventory.setInventorySlotContents(i + 40, stack);
+                                        ((Player) entity).getInventory().setItem(i + 40, stack);
                                         standPlayerEffects.getOffHandInventory().set(i, ItemStack.EMPTY);
                                     }
                                     for (int i = 0; i < standPlayerEffects.getEnderChestInventory().size(); i++) {
                                         ItemStack stack = standPlayerEffects.getEnderChestInventory().get(i);
-                                        ((PlayerEntity) entity).getInventoryEnderChest().setInventorySlotContents(i, stack);
+                                        ((Player) entity).getEnderChestInventory().setItem(i, stack);
                                         standPlayerEffects.getEnderChestInventory().set(i, ItemStack.EMPTY);
                                     }
                                 });
                             }
                         }
-                        if (entity instanceof TNTEntity)
-                            ((TNTEntity) entity).setFuse(bitesTheDustCapability.getFuse());
-                        if (entity instanceof TNTMinecartEntity)
-                            ((TNTMinecartEntity) entity).minecartTNTFuse = bitesTheDustCapability.getFuse();
+                        if (entity instanceof PrimedTnt)
+                            ((PrimedTnt) entity).setFuse(bitesTheDustCapability.getFuse());
+                        if (entity instanceof MinecartTNT)
+                            Util.setIntField((MinecartTNT) entity, "fuse", bitesTheDustCapability.getFuse());
                         if (entity instanceof ItemEntity)
-                            ((ItemEntity) entity).age = bitesTheDustCapability.getAge();
-                        entity.velocityChanged = true;
+                            Util.setIntField((ItemEntity) entity, "age", bitesTheDustCapability.getAge());
+                        entity.hasImpulse = true;
 
                         bitesTheDustCapability.clear();
                     }
                 }));
 
-        bitesTheDustWorld.loadedTileEntityList.forEach(tileEntity -> StandTileEntityEffects.getLazyOptional(tileEntity).ifPresent(standTileEntityEffects -> {
-            if (tileEntity instanceof LockableTileEntity)
-                for (int i = 0; i < ((LockableTileEntity) tileEntity).getSizeInventory(); i++) {
+        Util.loadedBlockEntities(bitesTheDustWorld).forEach(tileEntity -> StandTileEntityEffects.getLazyOptional(tileEntity).ifPresent(standTileEntityEffects -> {
+            if (tileEntity instanceof BaseContainerBlockEntity)
+                for (int i = 0; i < ((BaseContainerBlockEntity) tileEntity).getContainerSize(); i++) {
                     ItemStack stack = standTileEntityEffects.getChestInventory().get(i);
-                    ((LockableTileEntity) tileEntity).setInventorySlotContents(i, stack);
+                    ((BaseContainerBlockEntity) tileEntity).setItem(i, stack);
                     standTileEntityEffects.getChestInventory().set(i, ItemStack.EMPTY);
                 }
-                tileEntity.markDirty();
+                tileEntity.setChanged();
         }));
 
         previousBitesTheDustPlayer = bitesTheDustPlayer;
@@ -275,7 +276,7 @@ public class BitesTheDustHelper {
         bitesTheDustTicks = -1;
         bitesTheDustActive = false;
 
-        bitesTheDustWorld.getEntities()
+        java.util.stream.StreamSupport.stream(bitesTheDustWorld.getAllEntities().spliterator(), false)
                 .filter(entity -> !(entity instanceof AbstractStandEntity))
                 .forEach(entity -> BitesTheDustCapability.getLazyOptional(entity).ifPresent(bitesTheDustCapability -> {
 
@@ -283,12 +284,12 @@ public class BitesTheDustHelper {
                         if (!standEffects.getAlteredTileEntities().isEmpty())
                             standEffects.getAlteredTileEntities().forEach((pos, blockPosList) ->
                                     blockPosList.forEach(blockPos -> {
-                                        if (bitesTheDustWorld.getChunkProvider().isChunkLoaded(pos))
-                                            bitesTheDustWorld.getChunkProvider().forceChunk(pos, true);
-                                        TileEntity tileEntity = bitesTheDustWorld.getTileEntity(blockPos);
-                                        if (!(tileEntity instanceof LockableTileEntity)) return;
+                                        if (bitesTheDustWorld.getChunkSource().hasChunk(pos.x, pos.z))
+                                            bitesTheDustWorld.getChunkSource().updateChunkForced(pos, true);
+                                        BlockEntity tileEntity = bitesTheDustWorld.getBlockEntity(blockPos);
+                                        if (!(tileEntity instanceof BaseContainerBlockEntity)) return;
                                         StandTileEntityEffects.getLazyOptional(tileEntity).ifPresent(standTileEntityEffects -> {
-                                            ((LockableTileEntity) tileEntity).clear();
+                                            ((BaseContainerBlockEntity) tileEntity).clearContent();
                                             for (int i = 0; i < standTileEntityEffects.getChestInventory().size(); i++) {
                                                 standTileEntityEffects.getChestInventory().set(i, ItemStack.EMPTY);
                                             }
@@ -298,8 +299,8 @@ public class BitesTheDustHelper {
                             Map<BlockPos, BlockState> removalMap = new ConcurrentHashMap<>();
                             standEffects.getDestroyedBlocks().forEach((pos, list) -> {
                                 list.forEach((blockPos, blockState) -> {
-                                    if (bitesTheDustWorld.getChunkProvider().isChunkLoaded(pos))
-                                        bitesTheDustWorld.getChunkProvider().forceChunk(pos, true);
+                                    if (bitesTheDustWorld.getChunkSource().hasChunk(pos.x, pos.z))
+                                        bitesTheDustWorld.getChunkSource().updateChunkForced(pos, true);
                                     removalMap.put(blockPos, blockState);
                                 });
                                 if (!removalMap.isEmpty())
@@ -314,8 +315,8 @@ public class BitesTheDustHelper {
                     bitesTheDustCapability.clear();
                 }));
 
-        bitesTheDustWorld.loadedTileEntityList.forEach(tileEntity -> StandTileEntityEffects.getLazyOptional(tileEntity).ifPresent(standTileEntityEffects -> {
-            if (tileEntity instanceof LockableTileEntity)
+        Util.loadedBlockEntities(bitesTheDustWorld).forEach(tileEntity -> StandTileEntityEffects.getLazyOptional(tileEntity).ifPresent(standTileEntityEffects -> {
+            if (tileEntity instanceof BaseContainerBlockEntity)
                 for (int i = 0; i < standTileEntityEffects.getChestInventory().size(); i++) {
                     standTileEntityEffects.getChestInventory().set(i, ItemStack.EMPTY);
                 }
@@ -328,9 +329,12 @@ public class BitesTheDustHelper {
 
     @SubscribeEvent
     public static void worldTick(TickEvent.WorldTickEvent event) {
-        ServerWorld world = (ServerWorld) event.world;
-        if(event.phase == TickEvent.Phase.END && world.getDimensionKey() == World.OVERWORLD) {
-            if (!world.isRemote && bitesTheDustActive && bitesTheDustPlayer != null) {
+        if (event.world.isClientSide) {
+            return;
+        }
+        ServerLevel world = (ServerLevel) event.world;
+        if(event.phase == TickEvent.Phase.END && world.dimension() == Level.OVERWORLD) {
+            if (!world.isClientSide && bitesTheDustActive && bitesTheDustPlayer != null) {
                 bitesTheDustTicks--;
                 BitesTheDustCapability.getLazyOptional(bitesTheDustPlayer).ifPresent(bitesTheDustCapability -> {
                     bitesTheDustCapability.setAge(bitesTheDustTicks);
@@ -339,25 +343,25 @@ public class BitesTheDustHelper {
                     rewindBitesTheDust();
                 }
             }
-            if(!world.isRemote() && !bitesTheDustActive){
+            if(!world.isClientSide() && !bitesTheDustActive){
                 Iterator<FatedDeath> iterator = fatedDeaths.iterator();
                 while (iterator.hasNext()){
                     FatedDeath fatedDeath = iterator.next();
                     fatedDeath.ticksRemaining--;
                     if(fatedDeath.ticksRemaining <= 0){
                         LivingEntity entity = fatedDeath.entity;
-                        if (entity instanceof MobEntity) {
-                            Explosion explosion = new Explosion(entity.world, previousBitesTheDustPlayer, entity.getPosX(), entity.getPosY(), entity.getPosZ(), 4, true, Explosion.Mode.NONE);
-                            ((MobEntity) entity).spawnExplosionParticle();
-                            explosion.doExplosionB(true);
-                            entity.world.playSound(null, entity.getPosition(), SoundEvents.ENTITY_GENERIC_EXPLODE, SoundCategory.BLOCKS, 1, 1);
-                            entity.remove();
-                        } else if (entity instanceof PlayerEntity) {
-                            Stand.getLazyOptional((PlayerEntity) entity).ifPresent(bombProps -> {
-                                Explosion explosion = new Explosion(entity.world, null, entity.getPosX(), entity.getPosY(), entity.getPosZ(), 4, true, Explosion.Mode.NONE);
-                                ((PlayerEntity) entity).spawnSweepParticles();
-                                explosion.doExplosionB(true);
-                                entity.attackEntityFrom(DamageSource.causeExplosionDamage(explosion), Float.MAX_VALUE);
+                        if (entity instanceof Mob) {
+                            Explosion explosion = new Explosion(entity.level, previousBitesTheDustPlayer, entity.getX(), entity.getY(), entity.getZ(), 4, true, Explosion.BlockInteraction.NONE);
+                            ((Mob) entity).level.addParticle(net.minecraft.core.particles.ParticleTypes.EXPLOSION, entity.getX(), entity.getY(), entity.getZ(), 0, 0, 0);
+                            explosion.finalizeExplosion(true);
+                            entity.level.playSound(null, entity.blockPosition(), SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 1, 1);
+                            entity.discard();
+                        } else if (entity instanceof Player) {
+                            Stand.getLazyOptional((Player) entity).ifPresent(bombProps -> {
+                                Explosion explosion = new Explosion(entity.level, null, entity.getX(), entity.getY(), entity.getZ(), 4, true, Explosion.BlockInteraction.NONE);
+                                ((Player) entity).sweepAttack();
+                                explosion.finalizeExplosion(true);
+                                entity.hurt(DamageSource.explosion(explosion), Float.MAX_VALUE);
                             });
                         }
                         iterator.remove();
@@ -370,15 +374,15 @@ public class BitesTheDustHelper {
      private static class FatedDeath{
         LivingEntity entity;
         int ticksRemaining;
-        Vector3d position;
-        public FatedDeath(LivingEntity entityIn, int ticksRemainingIn, Vector3d positionIn){
+        Vec3 position;
+        public FatedDeath(LivingEntity entityIn, int ticksRemainingIn, Vec3 positionIn){
             entity = entityIn;
             ticksRemaining = ticksRemainingIn;
             position = positionIn;
         }
      }
 
-     public static void addFatedDeath(LivingEntity entity, Vector3d position){
+     public static void addFatedDeath(LivingEntity entity, Vec3 position){
         fatedDeaths.add(new FatedDeath(entity, (BITES_THE_DUST_DURATION - bitesTheDustTicks), position));
      }
 
@@ -386,7 +390,7 @@ public class BitesTheDustHelper {
      public static void itemPickup(PlayerEvent.ItemPickupEvent event){
         if(bitesTheDustActive){
             pickedUpItems.add(event.getOriginalEntity());
-            event.getOriginalEntity().removed = false;
+            Util.revive(event.getOriginalEntity());
         }
      }
 }

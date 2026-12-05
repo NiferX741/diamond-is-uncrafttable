@@ -7,26 +7,26 @@ import io.github.halffocused.diamond_is_uncraftable.capability.WorldTimestopCapa
 import io.github.halffocused.diamond_is_uncraftable.config.DiamondIsUncraftableConfig;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.AbstractStandEntity;
 import io.github.halffocused.diamond_is_uncraftable.util.Util;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.MobEntity;
-import net.minecraft.entity.item.ItemEntity;
-import net.minecraft.entity.item.TNTEntity;
-import net.minecraft.entity.item.minecart.TNTMinecartEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.projectile.AbstractArrowEntity;
-import net.minecraft.entity.projectile.DamagingProjectileEntity;
-import net.minecraft.potion.EffectInstance;
-import net.minecraft.potion.Effects;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.IWorld;
-import net.minecraft.world.IWorldReader;
-import net.minecraft.world.World;
-import net.minecraft.world.server.ServerWorld;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.entity.vehicle.MinecartTNT;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.living.EnderTeleportEvent;
+import net.minecraftforge.event.entity.EntityTeleportEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.world.BlockEvent;
@@ -41,31 +41,31 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = DiamondIsUncraftable.MOD_ID)
 public class TimestopHelper {
 
-    public static boolean isTimeStopped(World worldIn, ChunkPos chunkPosIn) {
+    public static boolean isTimeStopped(Level worldIn, ChunkPos chunkPosIn) {
         WorldTimestopCapability timestoppedChunks = WorldTimestopCapability.getCapabilityFromWorld(worldIn);
         return timestoppedChunks.getTimestoppedChunkPosList().stream().anyMatch(timestoppedChunk -> timestoppedChunk.getChunkPos().equals(chunkPosIn));
     }
 
-    public static boolean isTimeStopped(World worldIn, BlockPos blockPosIn) {
+    public static boolean isTimeStopped(Level worldIn, BlockPos blockPosIn) {
         return isTimeStopped(worldIn, worldIn.getChunkAt(blockPosIn).getPos());
     }
 
-    public static boolean isTimeStopped(World worldIn, PlayerEntity playerIn) {
+    public static boolean isTimeStopped(Level worldIn, Player playerIn) {
         Stand stand = Stand.getCapabilityFromPlayer(playerIn);
-        return isTimeStopped(worldIn, playerIn.getPosition()) && !Util.canStandMoveInStoppedTime(stand.getStandID());
+        return isTimeStopped(worldIn, playerIn.blockPosition()) && !Util.canStandMoveInStoppedTime(stand.getStandID());
     }
 
-    public static boolean isTimeStopped(World worldIn, AbstractStandEntity standIn) {
+    public static boolean isTimeStopped(Level worldIn, AbstractStandEntity standIn) {
         return isTimeStopped(worldIn, standIn.getMaster());
     }
 
-    public static boolean isTimeStopped(World worldIn, Entity entityIn) {
-        if(entityIn instanceof PlayerEntity) {
-            return isTimeStopped(worldIn, (PlayerEntity) entityIn);
+    public static boolean isTimeStopped(Level worldIn, Entity entityIn) {
+        if(entityIn instanceof Player) {
+            return isTimeStopped(worldIn, (Player) entityIn);
         }else if(entityIn instanceof AbstractStandEntity){
             return isTimeStopped(worldIn, (AbstractStandEntity) entityIn);
         }else {
-            return isTimeStopped(worldIn, entityIn.getPosition());
+            return isTimeStopped(worldIn, entityIn.blockPosition());
         }
     }
 
@@ -76,19 +76,19 @@ public class TimestopHelper {
      * 2) Add all chunks within timestop range of the user to the WorldTimestopCapability
      * @param timeStopper The player who is stopping time.
      */
-    public static void timeStopTick(PlayerEntity timeStopper){
-        World world = timeStopper.getEntityWorld();
-        UUID uuid = timeStopper.getUniqueID();
+    public static void timeStopTick(Player timeStopper){
+        Level world = timeStopper.getCommandSenderWorld();
+        UUID uuid = timeStopper.getUUID();
         int timeStopRange = DiamondIsUncraftableConfig.COMMON.timeStopChunkRange.get();
         WorldTimestopCapability timestoppedChunks = WorldTimestopCapability.getCapabilityFromWorld(world);
 
-        ChunkPos masterChunkPos = world.getChunkAt(timeStopper.getPosition()).getPos();
+        ChunkPos masterChunkPos = world.getChunkAt(timeStopper.blockPosition()).getPos();
         int masterChunkX = masterChunkPos.x;
         int masterChunkZ = masterChunkPos.z;
 
         ArrayList<WorldTimestopCapability.TimestoppedChunk> outOfRangeChunks = new ArrayList<>();
         for(WorldTimestopCapability.TimestoppedChunk timestoppedChunk : timestoppedChunks.getTimestoppedChunkPosList()){
-            if(!chunkWithinTimestopRange(masterChunkPos, timestoppedChunk.getChunkPos()) && timeStopper.getUniqueID().equals(timestoppedChunk.getUUID())){
+            if(!chunkWithinTimestopRange(masterChunkPos, timestoppedChunk.getChunkPos()) && timeStopper.getUUID().equals(timestoppedChunk.getUUID())){
                 outOfRangeChunks.add(timestoppedChunk);
             }
         }
@@ -113,13 +113,13 @@ public class TimestopHelper {
      * Remove all timestopped chunks that were stopped by the supplied player.
      * @param timeStopper The player who is no longer stopping time.
      */
-    public static void endTimeStop(PlayerEntity timeStopper) {
-        World world = timeStopper.getEntityWorld();
+    public static void endTimeStop(Player timeStopper) {
+        Level world = timeStopper.getCommandSenderWorld();
         WorldTimestopCapability timestoppedChunks = WorldTimestopCapability.getCapabilityFromWorld(world);
 
         ArrayList<WorldTimestopCapability.TimestoppedChunk> chunksToRemove = new ArrayList<>();
         for (WorldTimestopCapability.TimestoppedChunk timestoppedChunk : timestoppedChunks.getTimestoppedChunkPosList()) {
-            if (timestoppedChunk.getUUID().equals(timeStopper.getUniqueID())) {
+            if (timestoppedChunk.getUUID().equals(timeStopper.getUUID())) {
                 chunksToRemove.add(timestoppedChunk);
             }
         }
@@ -136,10 +136,10 @@ public class TimestopHelper {
 
     @SubscribeEvent
     public static void fluidEvent(BlockEvent.FluidPlaceBlockEvent event) {
-        IWorld world = event.getWorld();
+        LevelAccessor world = event.getWorld();
 
-        if(world instanceof World) {
-            if (isTimeStopped((World) world, event.getPos())) {
+        if(world instanceof Level) {
+            if (isTimeStopped((Level) world, event.getPos())) {
                 event.setCanceled(true);
             }
         }
@@ -150,10 +150,10 @@ public class TimestopHelper {
         if (event.getEntity() == null) {
             event.setCanceled(true);
         } else {
-            IWorld world = event.getWorld();
+            LevelAccessor world = event.getWorld();
 
-            if(world instanceof World) {
-                if (isTimeStopped((World) world, event.getPos())) {
+            if(world instanceof Level) {
+                if (isTimeStopped((Level) world, event.getPos())) {
                     event.setCanceled(true);
                 }
             }
@@ -162,10 +162,10 @@ public class TimestopHelper {
 
     @SubscribeEvent
     public static void blockBreakEvent(BlockEvent.BreakEvent event) {
-        IWorld world = event.getWorld();
+        LevelAccessor world = event.getWorld();
 
-        if(world instanceof World) {
-            if (isTimeStopped((World) world, event.getPos())) {
+        if(world instanceof Level) {
+            if (isTimeStopped((Level) world, event.getPos())) {
                 event.setCanceled(true);
             }
         }
@@ -174,10 +174,10 @@ public class TimestopHelper {
 
     @SubscribeEvent
     public static void pistonEvent(PistonEvent.Pre event) {
-        IWorld world = event.getWorld();
+        LevelAccessor world = event.getWorld();
 
-        if(world instanceof World) {
-            if (isTimeStopped((World) world, event.getPos())) {
+        if(world instanceof Level) {
+            if (isTimeStopped((Level) world, event.getPos())) {
                 event.setCanceled(true);
             }
         }
@@ -185,8 +185,8 @@ public class TimestopHelper {
 
     @SubscribeEvent
     public static void playerInteract1(PlayerInteractEvent.EntityInteractSpecific event) {
-        World world = event.getWorld();
-        PlayerEntity player = event.getPlayer();
+        Level world = event.getWorld();
+        Player player = event.getPlayer();
 
         if(world != null) {
             if (isTimeStopped(world, player)) {
@@ -197,8 +197,8 @@ public class TimestopHelper {
 
     @SubscribeEvent
     public static void playerInteract2(PlayerInteractEvent.EntityInteract event) {
-        World world = event.getWorld();
-        PlayerEntity player = event.getPlayer();
+        Level world = event.getWorld();
+        Player player = event.getPlayer();
 
         if(world != null) {
             if (isTimeStopped(world, player)) {
@@ -209,8 +209,8 @@ public class TimestopHelper {
 
     @SubscribeEvent
     public static void playerInteract3(PlayerInteractEvent.RightClickBlock event) {
-        World world = event.getWorld();
-        PlayerEntity player = event.getPlayer();
+        Level world = event.getWorld();
+        Player player = event.getPlayer();
 
         if(world != null) {
             if (isTimeStopped(world, player)) {
@@ -221,8 +221,8 @@ public class TimestopHelper {
 
     @SubscribeEvent
     public static void playerInteract4(PlayerInteractEvent.RightClickItem event) {
-        World world = event.getWorld();
-        PlayerEntity player = event.getPlayer();
+        Level world = event.getWorld();
+        Player player = event.getPlayer();
 
         if(world != null) {
             if (isTimeStopped(world, player)) {
@@ -233,8 +233,8 @@ public class TimestopHelper {
 
     @SubscribeEvent
     public static void playerInteract5(PlayerInteractEvent.LeftClickBlock event) {
-        World world = event.getWorld();
-        PlayerEntity player = event.getPlayer();
+        Level world = event.getWorld();
+        Player player = event.getPlayer();
 
         if(world != null) {
             if (isTimeStopped(world, player)) {
@@ -244,10 +244,10 @@ public class TimestopHelper {
     }
 
     @SubscribeEvent
-    public static void enderTeleport(EnderTeleportEvent event) {
-        World world = event.getEntity().getEntityWorld();
+    public static void enderTeleport(EntityTeleportEvent.EnderEntity event) {
+        Level world = event.getEntity().getCommandSenderWorld();
 
-        if (isTimeStopped(world, event.getEntityLiving().getPosition())) {
+        if (isTimeStopped(world, event.getEntityLiving().blockPosition())) {
             event.setCanceled(true);
         }
     }
@@ -255,31 +255,34 @@ public class TimestopHelper {
 
     @SubscribeEvent
     public static void worldTick(TickEvent.WorldTickEvent event) {
-        ServerWorld world = (ServerWorld) event.world;
+        if (event.world.isClientSide) {
+            return;
+        }
+        ServerLevel world = (ServerLevel) event.world;
 
-        if (!world.isRemote) {
-            world.getEntities()
+        if (!world.isClientSide) {
+            java.util.stream.StreamSupport.stream(world.getAllEntities().spliterator(), false)
                     .filter(entity -> !(entity instanceof AbstractStandEntity))
                     .forEach(entity -> {
 
-                        if(entity instanceof PlayerEntity){
-                            Stand.getLazyOptional(((PlayerEntity) entity)).ifPresent(stand -> stand.setExperiencingTimeStop(isTimeStopped(world, entity.getPosition())));
+                        if(entity instanceof Player){
+                            Stand.getLazyOptional(((Player) entity)).ifPresent(stand -> stand.setExperiencingTimeStop(isTimeStopped(world, entity.blockPosition())));
                         }
 
                         if (isTimeStopped(world, entity)) {
                             Timestop.getLazyOptional(entity).ifPresent(timestop -> {
                                 if (timestop.isEmpty()) {
-                                    timestop.setPosition(entity.getPosX(), entity.getPosY(), entity.getPosZ());
-                                    timestop.setMotion(entity.getMotion().getX(), entity.getMotion().getY(), entity.getMotion().getZ());
-                                    timestop.setRotation(entity.rotationYaw, entity.rotationPitch, entity.getRotationYawHead());
+                                    timestop.setPos(entity.getX(), entity.getY(), entity.getZ());
+                                    timestop.setDeltaMovement(entity.getDeltaMovement().x, entity.getDeltaMovement().y, entity.getDeltaMovement().z);
+                                    timestop.setRot(entity.getYRot(), entity.getXRot(), entity.getYHeadRot());
                                     timestop.setFallDistance(entity.fallDistance);
-                                    timestop.setFire(entity.getFireTimer());
-                                    if (entity instanceof TNTEntity)
-                                        timestop.setFuse(((TNTEntity) entity).getFuse());
-                                    if (entity instanceof TNTMinecartEntity)
-                                        timestop.setFuse(((TNTMinecartEntity) entity).minecartTNTFuse);
+                                    timestop.setFire(entity.getRemainingFireTicks());
+                                    if (entity instanceof PrimedTnt)
+                                        timestop.setFuse(((PrimedTnt) entity).getFuse());
+                                    if (entity instanceof MinecartTNT)
+                                        timestop.setFuse(Util.getIntField((MinecartTNT) entity, "fuse"));
                                     if (entity instanceof ItemEntity)
-                                        timestop.setAge(((ItemEntity) entity).age);
+                                        timestop.setAge(Util.getIntField((ItemEntity) entity, "age"));
                                 }
 
                                 timestoppedEntityTick(entity);
@@ -288,22 +291,22 @@ public class TimestopHelper {
                         } else {
                             Timestop.getLazyOptional(entity).ifPresent(timestop -> {
                                 if (!timestop.isEmpty()) {
-                                    if ((entity instanceof AbstractArrowEntity || entity instanceof ItemEntity || entity instanceof DamagingProjectileEntity) && (timestop.getMotionX() != 0 && timestop.getMotionY() != 0 && timestop.getMotionZ() != 0)) {
-                                        entity.setMotion(timestop.getMotionX(), timestop.getMotionY(), timestop.getMotionZ());
+                                    if ((entity instanceof AbstractArrow || entity instanceof ItemEntity || entity instanceof AbstractHurtingProjectile) && (timestop.getMotionX() != 0 && timestop.getMotionY() != 0 && timestop.getMotionZ() != 0)) {
+                                        entity.setDeltaMovement(timestop.getMotionX(), timestop.getMotionY(), timestop.getMotionZ());
                                         entity.setNoGravity(false);
                                     } else if (timestop.getMotionX() != 0 && timestop.getMotionY() != 0 && timestop.getMotionZ() != 0) {
-                                        entity.setMotion(timestop.getMotionX(), timestop.getMotionY(), timestop.getMotionZ());
+                                        entity.setDeltaMovement(timestop.getMotionX(), timestop.getMotionY(), timestop.getMotionZ());
                                     }
-                                    entity.velocityChanged = true;
+                                    entity.hasImpulse = true;
 
-                                    if (entity instanceof MobEntity) {
-                                        ((MobEntity) entity).setNoAI(false);
+                                    if (entity instanceof Mob) {
+                                        ((Mob) entity).setNoAi(false);
                                     }
                                     if (timestop.getFallDistance() != 0) {
                                         entity.fallDistance = timestop.getFallDistance();
                                     }
-                                    if(entity instanceof PlayerEntity){
-                                        ((PlayerEntity) entity).removePotionEffect(Effects.SLOWNESS);
+                                    if(entity instanceof Player){
+                                        ((Player) entity).removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
                                     }
 
                                     if (timestop.getDamage().size() > 0)
@@ -384,7 +387,7 @@ public class TimestopHelper {
                                                     break;
                                                 }
                                                 case "dryout": {
-                                                    damageSource = DamageSource.DRYOUT;
+                                                    damageSource = DamageSource.DRY_OUT;
                                                     break;
                                                 }
                                                 case "sweetBerryBush": {
@@ -392,8 +395,8 @@ public class TimestopHelper {
                                                     break;
                                                 }
                                             }
-                                            entity.attackEntityFrom(damageSource, amount * 0.5f);
-                                            entity.hurtResistantTime = 0;
+                                            entity.hurt(damageSource, amount * 0.5f);
+                                            entity.invulnerableTime = 0;
                                         });
                                     timestop.clear();
                                 }
@@ -407,42 +410,42 @@ public class TimestopHelper {
     public static void cancelDamage(LivingAttackEvent event) {
         LivingEntity entity = event.getEntityLiving();
 
-        if(entity instanceof PlayerEntity) {
-            PlayerEntity playerEntity = (PlayerEntity) entity;
+        if(entity instanceof Player) {
+            Player playerEntity = (Player) entity;
 
-            if(isTimeStopped(playerEntity.world, playerEntity.getPosition())){
-                if(isTimeStopped(playerEntity.world, playerEntity)){ //If time is stopped, and the player is not moving in stopped time.
+            if(isTimeStopped(playerEntity.level, playerEntity.blockPosition())){
+                if(isTimeStopped(playerEntity.level, playerEntity)){ //If time is stopped, and the player is not moving in stopped time.
                     Timestop.getLazyOptional(playerEntity).ifPresent(props -> {
-                        if (!props.getDamage().containsKey(event.getSource().getDamageType()))
-                            props.getDamage().put(event.getSource().getDamageType(), event.getAmount());
+                        if (!props.getDamage().containsKey(event.getSource().getMsgId()))
+                            props.getDamage().put(event.getSource().getMsgId(), event.getAmount());
                         else
                             for (int i = 0; i < 1000; i++) {
-                                if (!props.getDamage().containsKey(event.getSource().getDamageType() + i)) {
-                                    props.getDamage().put(event.getSource().getDamageType() + i, event.getAmount());
+                                if (!props.getDamage().containsKey(event.getSource().getMsgId() + i)) {
+                                    props.getDamage().put(event.getSource().getMsgId() + i, event.getAmount());
                                     break;
                                 }
                             }
                     });
                     event.setCanceled(true);
                 }else{ //If time is stopped, but the player is moving in stopped time.
-                    Entity trueSource = event.getSource().getTrueSource();
+                    Entity trueSource = event.getSource().getEntity();
                     if(trueSource == null){ //No environmental damage during timestop
                         event.setCanceled(true);
                     }else{
-                        event.setCanceled(isTimeStopped(trueSource.getEntityWorld(), trueSource));
+                        event.setCanceled(isTimeStopped(trueSource.getCommandSenderWorld(), trueSource));
                     }
                 }
             }
 
         }else if (!(entity instanceof AbstractStandEntity)){
-            if (isTimeStopped(entity.getEntityWorld(), entity)) {
+            if (isTimeStopped(entity.getCommandSenderWorld(), entity)) {
                 Timestop.getLazyOptional(entity).ifPresent(props -> {
-                    if (!props.getDamage().containsKey(event.getSource().getDamageType()))
-                        props.getDamage().put(event.getSource().getDamageType(), event.getAmount());
+                    if (!props.getDamage().containsKey(event.getSource().getMsgId()))
+                        props.getDamage().put(event.getSource().getMsgId(), event.getAmount());
                     else
                         for (int i = 0; i < 1000; i++) {
-                            if (!props.getDamage().containsKey(event.getSource().getDamageType() + i)) {
-                                props.getDamage().put(event.getSource().getDamageType() + i, event.getAmount());
+                            if (!props.getDamage().containsKey(event.getSource().getMsgId() + i)) {
+                                props.getDamage().put(event.getSource().getMsgId() + i, event.getAmount());
                                 break;
                             }
                         }
@@ -456,37 +459,37 @@ public class TimestopHelper {
         Timestop timestop = Timestop.getCapabilityFromEntity(entity);
 
         if(!timestop.isEmpty()) {
-            entity.setPositionAndUpdate(timestop.getPosX(), timestop.getPosY(), timestop.getPosZ());
+            entity.teleportTo(timestop.getX(), timestop.getY(), timestop.getZ());
 
-            if ((entity instanceof AbstractArrowEntity) || (entity instanceof ItemEntity) || (entity instanceof DamagingProjectileEntity))
+            if ((entity instanceof AbstractArrow) || (entity instanceof ItemEntity) || (entity instanceof AbstractHurtingProjectile))
                 entity.setNoGravity(true);
             else {
-                entity.rotationYaw = timestop.getRotationYaw();
-                entity.rotationPitch = timestop.getRotationPitch();
-                entity.setRotationYawHead(timestop.getRotationYawHead());
+                entity.setYRot(timestop.getRotationYaw());
+                entity.setXRot(timestop.getRotationPitch());
+                entity.setYHeadRot(timestop.getYHeadRot());
             }
 
-            if (entity instanceof MobEntity) {
-                ((MobEntity) entity).setNoAI(true);
+            if (entity instanceof Mob) {
+                ((Mob) entity).setNoAi(true);
             }
-            entity.setMotion(0, 0, 0);
+            entity.setDeltaMovement(0, 0, 0);
             entity.fallDistance = timestop.getFallDistance();
-            entity.setFire(timestop.getFire());
+            entity.setSecondsOnFire(timestop.getFire());
 
-            if (entity instanceof TNTEntity)
-                ((TNTEntity) entity).setFuse(timestop.getFuse());
-            if (entity instanceof TNTMinecartEntity)
-                ((TNTMinecartEntity) entity).minecartTNTFuse = timestop.getFuse();
+            if (entity instanceof PrimedTnt)
+                ((PrimedTnt) entity).setFuse(timestop.getFuse());
+            if (entity instanceof MinecartTNT)
+                Util.setIntField((MinecartTNT) entity, "fuse", timestop.getFuse());
             if (entity instanceof ItemEntity)
-                ((ItemEntity) entity).age = timestop.getAge();
+                Util.setIntField((ItemEntity) entity, "age", timestop.getAge());
 
-            if (entity instanceof PlayerEntity) {
-                Stand.getLazyOptional(((PlayerEntity) entity)).ifPresent(stand -> {
-                    Util.applyUnactionableTicks(((PlayerEntity) entity), 1);
+            if (entity instanceof Player) {
+                Stand.getLazyOptional(((Player) entity)).ifPresent(stand -> {
+                    Util.applyUnactionableTicks(((Player) entity), 1);
                 });
-                ((PlayerEntity) entity).addPotionEffect(new EffectInstance(Effects.SLOWNESS, 50, 255, false, false));
+                ((Player) entity).addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, 255, false, false));
             }
-            entity.velocityChanged = true;
+            entity.hasImpulse = true;
         }
     }
 

@@ -1,15 +1,16 @@
 package io.github.halffocused.diamond_is_uncraftable.client.entity.model;
 
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.AbstractStandEntity;
-import net.minecraft.client.renderer.entity.model.EntityModel;
-import net.minecraft.client.renderer.model.ModelRenderer;
+import net.minecraft.client.model.EntityModel;
 
 /**
  * Handles the head rotation of {@link AbstractStandEntity}s.
  */
 public abstract class AbstractStandModel<T extends AbstractStandEntity> extends EntityModel<T> {
+    public int textureWidth = 64;
+    public int textureHeight = 32;
     @Override
-    public void setRotationAngles(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
         setRotationAngle(getHead(), headPitch / 90, netHeadYaw / 90, getHead().rotateAngleZ);
     }
 

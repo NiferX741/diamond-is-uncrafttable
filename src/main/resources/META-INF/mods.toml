@@ -1,6 +1,6 @@
 modLoader="javafml" #mandatory
 
-loaderVersion="[36,)"
+loaderVersion="[40,)"
 
 issueTrackerURL="https://github.com/HalfFocused/Diamond-is-Uncraftable/issues"
 
@@ -10,7 +10,7 @@ license="MIT"
 
 modId="diamond_is_uncraftable"
 
-version="1.16.5-0.0.6.0"
+version="1.18.2-0.0.6.0"
 
 displayName="Diamond is Uncraftable"
 
@@ -32,20 +32,20 @@ description='''
 [[dependencies.diamond_is_uncraftable]]
     modId="forge" #mandatory
     mandatory=true #mandatory
-    versionRange="[36,)" #mandatory
+    versionRange="[40,)" #mandatory
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.diamond_is_uncraftable]]
     modId="minecraft"
     mandatory=true
-    versionRange="[1.16.5]"
+    versionRange="[1.18.2,1.19)"
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.diamond_is_uncraftable]]
     modId="geckolib3"
     mandatory=true
-    versionRange="[3.0.92,)"
+    versionRange="[3.0.57,)"
     ordering="NONE"
-    side="CLIENT"
+    side="BOTH"

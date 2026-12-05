@@ -1,17 +1,16 @@
 package io.github.halffocused.diamond_is_uncraftable.capability;
 
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.nbt.INBT;
-import net.minecraft.nbt.ListNBT;
-import net.minecraft.util.Direction;
-import net.minecraft.util.NonNullList;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.core.Direction;
+import net.minecraft.core.NonNullList;
 import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.CapabilityInject;
 import net.minecraftforge.common.capabilities.CapabilityManager;
+import net.minecraftforge.common.capabilities.CapabilityToken;
 import net.minecraftforge.common.capabilities.ICapabilitySerializable;
-import net.minecraftforge.common.util.Constants;
 import net.minecraftforge.common.util.LazyOptional;
 
 import javax.annotation.Nonnull;
@@ -19,53 +18,53 @@ import javax.annotation.Nullable;
 
 import static io.github.halffocused.diamond_is_uncraftable.util.Util.Null;
 
-public class StandPlayerEffects implements ICapabilitySerializable<INBT> {
-    @CapabilityInject(StandPlayerEffects.class)
-    public static final Capability<StandPlayerEffects> STAND_PLAYER_EFFECTS = Null();
-    private final PlayerEntity player;
+public class StandPlayerEffects implements ICapabilitySerializable<Tag> {
+    public static final Capability<StandPlayerEffects> STAND_PLAYER_EFFECTS = CapabilityManager.get(new CapabilityToken<>(){});
+    public static CapStorage<StandPlayerEffects> STORAGE;
+    private final Player player;
     private final NonNullList<ItemStack> mainInventory = NonNullList.withSize(36, ItemStack.EMPTY);
     private final NonNullList<ItemStack> armorInventory = NonNullList.withSize(4, ItemStack.EMPTY);
     private final NonNullList<ItemStack> offHandInventory = NonNullList.withSize(1, ItemStack.EMPTY);
     private final NonNullList<ItemStack> enderChestInventory = NonNullList.withSize(27, ItemStack.EMPTY);
     private LazyOptional<StandPlayerEffects> holder = LazyOptional.of(() -> new StandPlayerEffects(getPlayer()));
 
-    public StandPlayerEffects(PlayerEntity player) {
+    public StandPlayerEffects(Player player) {
         this.player = player;
     }
 
     public static void register() {
-        CapabilityManager.INSTANCE.register(StandPlayerEffects.class, new Capability.IStorage<StandPlayerEffects>() {
+        STORAGE = new CapStorage<StandPlayerEffects>() {
             @Override
-            public INBT writeNBT(Capability<StandPlayerEffects> capability, StandPlayerEffects instance, Direction side) {
-                CompoundNBT compoundNBT = new CompoundNBT();
-                ListNBT inventory = new ListNBT();
-                ListNBT enderChestInventory = new ListNBT();
+            public Tag writeNBT(Capability<StandPlayerEffects> capability, StandPlayerEffects instance, Direction side) {
+                CompoundTag compoundNBT = new CompoundTag();
+                ListTag inventory = new ListTag();
+                ListTag enderChestInventory = new ListTag();
                 for (int i = 0; i < instance.mainInventory.size(); i++)
                     if (!instance.mainInventory.get(i).isEmpty()) {
-                        CompoundNBT compoundnbt = new CompoundNBT();
+                        CompoundTag compoundnbt = new CompoundTag();
                         compoundnbt.putByte("Slot", (byte) i);
-                        instance.mainInventory.get(i).write(compoundnbt);
+                        instance.mainInventory.get(i).save(compoundnbt);
                         inventory.add(compoundnbt);
                     }
                 for (int j = 0; j < instance.armorInventory.size(); j++)
                     if (!instance.armorInventory.get(j).isEmpty()) {
-                        CompoundNBT compoundnbt1 = new CompoundNBT();
+                        CompoundTag compoundnbt1 = new CompoundTag();
                         compoundnbt1.putByte("Slot", (byte) (j + 100));
-                        instance.armorInventory.get(j).write(compoundnbt1);
+                        instance.armorInventory.get(j).save(compoundnbt1);
                         inventory.add(compoundnbt1);
                     }
                 for (int k = 0; k < instance.offHandInventory.size(); k++)
                     if (!instance.offHandInventory.get(k).isEmpty()) {
-                        CompoundNBT compoundnbt2 = new CompoundNBT();
+                        CompoundTag compoundnbt2 = new CompoundTag();
                         compoundnbt2.putByte("Slot", (byte) (k + 150));
-                        instance.offHandInventory.get(k).write(compoundnbt2);
+                        instance.offHandInventory.get(k).save(compoundnbt2);
                         inventory.add(compoundnbt2);
                     }
                 for (int l = 0; l < instance.enderChestInventory.size(); l++)
                     if (!instance.enderChestInventory.get(l).isEmpty()) {
-                        CompoundNBT compoundnbt3 = new CompoundNBT();
+                        CompoundTag compoundnbt3 = new CompoundTag();
                         compoundnbt3.putByte("Slot", (byte) l);
-                        instance.enderChestInventory.get(l).write(compoundnbt3);
+                        instance.enderChestInventory.get(l).save(compoundnbt3);
                         enderChestInventory.add(compoundnbt3);
                     }
                 compoundNBT.put("inventory", inventory);
@@ -75,12 +74,12 @@ public class StandPlayerEffects implements ICapabilitySerializable<INBT> {
 
             @SuppressWarnings("ConstantConditions")
             @Override
-            public void readNBT(Capability<StandPlayerEffects> capability, StandPlayerEffects instance, Direction side, INBT nbt) {
-                ListNBT inventory = ((CompoundNBT) nbt).getList("inventory", Constants.NBT.TAG_COMPOUND);
+            public void readNBT(Capability<StandPlayerEffects> capability, StandPlayerEffects instance, Direction side, Tag nbt) {
+                ListTag inventory = ((CompoundTag) nbt).getList("inventory", Tag.TAG_COMPOUND);
                 for (int i = 0; i < inventory.size(); i++) {
-                    CompoundNBT compoundnbt = inventory.getCompound(i);
+                    CompoundTag compoundnbt = inventory.getCompound(i);
                     int j = compoundnbt.getByte("Slot") & 255;
-                    ItemStack itemstack = ItemStack.read(compoundnbt);
+                    ItemStack itemstack = ItemStack.of(compoundnbt);
                     if (!itemstack.isEmpty())
                         if (j >= 0 && j < instance.mainInventory.size())
                             instance.mainInventory.set(j, itemstack);
@@ -89,23 +88,23 @@ public class StandPlayerEffects implements ICapabilitySerializable<INBT> {
                         else if (j >= 150 && j < instance.offHandInventory.size() + 150)
                             instance.offHandInventory.set(j - 150, itemstack);
                 }
-                ListNBT enderChestInventory = ((CompoundNBT) nbt).getList("enderChestInventory", Constants.NBT.TAG_COMPOUND);
+                ListTag enderChestInventory = ((CompoundTag) nbt).getList("enderChestInventory", Tag.TAG_COMPOUND);
                 for (int k = 0; k < enderChestInventory.size(); k++) {
-                    CompoundNBT compoundnbt = enderChestInventory.getCompound(k);
+                    CompoundTag compoundnbt = enderChestInventory.getCompound(k);
                     int j = compoundnbt.getByte("Slot") & 255;
-                    ItemStack itemstack = ItemStack.read(compoundnbt);
+                    ItemStack itemstack = ItemStack.of(compoundnbt);
                     if (!itemstack.isEmpty())
                         instance.enderChestInventory.set(j, itemstack);
                 }
             }
-        }, () -> new StandPlayerEffects(Null()));
+        };
     }
 
-    public static LazyOptional<StandPlayerEffects> getLazyOptional(PlayerEntity player) {
+    public static LazyOptional<StandPlayerEffects> getLazyOptional(Player player) {
         return player.getCapability(STAND_PLAYER_EFFECTS);
     }
 
-    public PlayerEntity getPlayer() {
+    public Player getPlayer() {
         return player;
     }
 
@@ -132,12 +131,12 @@ public class StandPlayerEffects implements ICapabilitySerializable<INBT> {
     }
 
     @Override
-    public INBT serializeNBT() {
-        return STAND_PLAYER_EFFECTS.getStorage().writeNBT(STAND_PLAYER_EFFECTS, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null);
+    public Tag serializeNBT() {
+        return STORAGE.writeNBT(STAND_PLAYER_EFFECTS, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null);
     }
 
     @Override
-    public void deserializeNBT(INBT nbt) {
-        STAND_PLAYER_EFFECTS.getStorage().readNBT(STAND_PLAYER_EFFECTS, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null, nbt);
+    public void deserializeNBT(Tag nbt) {
+        STORAGE.readNBT(STAND_PLAYER_EFFECTS, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null, nbt);
     }
 }

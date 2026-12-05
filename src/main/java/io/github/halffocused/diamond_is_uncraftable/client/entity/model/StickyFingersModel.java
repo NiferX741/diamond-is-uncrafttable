@@ -1,10 +1,9 @@
 package io.github.halffocused.diamond_is_uncraftable.client.entity.model;
 
 
-import com.mojang.blaze3d.matrix.MatrixStack;
-import com.mojang.blaze3d.vertex.IVertexBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.StickyFingersEntity;
-import net.minecraft.client.renderer.model.ModelRenderer;
 
 public class StickyFingersModel extends AbstractStandModel<StickyFingersEntity> {
     private final ModelRenderer StickyFingers;
@@ -177,7 +176,7 @@ public class StickyFingersModel extends AbstractStandModel<StickyFingersEntity> 
     }
 
     @Override
-    public void render(MatrixStack matrixStack, IVertexBuilder buffer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+    public void renderToBuffer(PoseStack matrixStack, VertexConsumer buffer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
         StickyFingers.render(matrixStack, buffer, packedLight, packedOverlay);
     }
 

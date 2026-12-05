@@ -2,15 +2,18 @@ package io.github.halffocused.diamond_is_uncraftable.init;
 
 import io.github.halffocused.diamond_is_uncraftable.DiamondIsUncraftable;
 import io.github.halffocused.diamond_is_uncraftable.DiamondIsUncraftable.JojoItemGroup;
+import io.github.halffocused.diamond_is_uncraftable.item.RequiemArrowItem;
+import io.github.halffocused.diamond_is_uncraftable.item.RokakakaItem;
 import io.github.halffocused.diamond_is_uncraftable.item.StandArrowItem;
 import io.github.halffocused.diamond_is_uncraftable.item.StandDiscItem;
 import io.github.halffocused.diamond_is_uncraftable.util.Util;
-import net.minecraft.item.Item;
-import net.minecraft.item.Rarity;
-import net.minecraft.util.text.StringTextComponent;
-import net.minecraft.util.text.Style;
-import net.minecraft.util.text.TextFormatting;
-import net.minecraftforge.fml.RegistryObject;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.ChatFormatting;
+import net.minecraftforge.registries.RegistryObject;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 
@@ -21,13 +24,13 @@ import net.minecraftforge.registries.ForgeRegistries;
 public class ItemInit {
     public static DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, DiamondIsUncraftable.MOD_ID);
 
-    static StandArrowTooltip theWorldTooltip = new StandArrowTooltip("The World's speed and power are bested only by it's ability to stop time. The ultimate close-quarters combatant.")
-            .addAbility("Passive 1 - Momentum Barrage", "The World's barrage is really powerful, but using it drains momentum until empty. When out of momentum due to this effect, stop barraging.")
-            .addAbility("Passive 2 - Survival Reflex", "If The World has been unsummoned for over a minute, when you take fatal ATTACK damage: survive it with 2 hearts, summon The World, and instantly use a full charge taunt. When summoned this way, the World starts with 50 energy. This passive goes on cooldown for ten minutes.")
-            .addAbility("Held Input - Taunt", "When released, stop time to move all entities away from The World's master. The distance is determined by how long it is charged. Drains energy to charge. Cancels moves of any stand user hit. Has no effect while time is stopped.")
-            .addAbility("Ability 1 - Time Stop", "The World begins to stop time. This can be cancelled by attacking it's master. If cancelled in this way, lose 30 energy. While time is stopped, input the ability again to end Time Stop early. Costs 11 energy per second.")
+    static StandArrowTooltip theWorldTooltip = new StandArrowTooltip("The Level's speed and power are bested only by it's ability to stop time. The ultimate close-quarters combatant.")
+            .addAbility("Passive 1 - Momentum Barrage", "The Level's barrage is really powerful, but using it drains momentum until empty. When out of momentum due to this effect, stop barraging.")
+            .addAbility("Passive 2 - Survival Reflex", "If The Level has been unsummoned for over a minute, when you take fatal ATTACK damage: survive it with 2 hearts, summon The Level, and instantly use a full charge taunt. When summoned this way, the Level starts with 50 energy. This passive goes on cooldown for ten minutes.")
+            .addAbility("Held Input - Taunt", "When released, stop time to move all entities away from The Level's master. The distance is determined by how long it is charged. Drains energy to charge. Cancels moves of any stand user hit. Has no effect while time is stopped.")
+            .addAbility("Ability 1 - Time Stop", "The Level begins to stop time. This can be cancelled by attacking it's master. If cancelled in this way, lose 30 energy. While time is stopped, input the ability again to end Time Stop early. Costs 11 energy per second.")
             .addAbility("Time Stop: Stopped Entities", "Entities under the influence of Time Stop take half damage from all sources. All damage is received after the stop is ended. Attacking entities during Time Stop does not grant momentum.")
-            .addAbility("Ability 2 - Quick Stop", "Instantly teleport a short distance forward. Can not be used while time is stopped or if The World's master has been attacked in the last 2 seconds. Costs 40 energy.");
+            .addAbility("Ability 2 - Quick Stop", "Instantly teleport a short distance forward. Can not be used while time is stopped or if The Level's master has been attacked in the last 2 seconds. Costs 40 energy.");
 
     static StandArrowTooltip silverChariotTooltip = new StandArrowTooltip("The fastest stand, shred your opponents with Silver Chariot's sword and then shed it's armor to reach blazing speeds!")
             .addAbility("Passive 1 - Armor", "Silver Chariot transfers less damage to it's master while armored, but more while unarmored. While unarmored, all basic attacks are replaced with more powerful attacks, and attacks grant a small amount of stand energy.")
@@ -52,42 +55,71 @@ public class ItemInit {
             .addAbility("Ability 2 - Summon Sheer Heart Attack", "Killer Queen summons the heat-seeking Sheer Heart Attack to pursue nearby entities. Sheer Heart attack will home onto nearby entities. After a short fuse time, it explodes for incredible damage.")
             .addAbility("Ability 3 - First Bomb Set", "If sneaking, set the First Bomb on the block below Killer Queen's master. Otherwise, set the First Bomb on Killer Queen's master's held item, if present. Requires an open hotbar slot.");
 
-    public static final RegistryObject<Item> STAND_ARROW = ITEMS.register("stand_arrow", () -> new StandArrowItem(new Item.Properties().maxStackSize(1).rarity(Rarity.create("arrow", TextFormatting.YELLOW)).group(JojoItemGroup.INSTANCE), 0, "On use, grants the user the power of a STAND."));
-    public static final RegistryObject<Item> SUMMON_KING_CRIMSON = ITEMS.register("summon_king_crimson", () -> new StandArrowItem(new Item.Properties().maxStackSize(1).rarity(Rarity.create("king_crimson", TextFormatting.DARK_RED)).group(JojoItemGroup.INSTANCE), Util.StandID.KING_CRIMSON, kingCrimsonTooltip));
-    public static final RegistryObject<Item> SUMMON_KILLER_QUEEN = ITEMS.register("summon_killer_queen", () -> new StandArrowItem(new Item.Properties().maxStackSize(1).rarity(Rarity.create("killer_queen", TextFormatting.GRAY)).group(JojoItemGroup.INSTANCE), Util.StandID.KILLER_QUEEN, killerQueenTooltip));
-    public static final RegistryObject<Item> SUMMON_SILVER_CHARIOT = ITEMS.register("summon_silver_chariot", () -> new StandArrowItem(new Item.Properties().maxStackSize(1).rarity(Rarity.create("silver_chariot", TextFormatting.GRAY)).group(JojoItemGroup.INSTANCE), Util.StandID.SILVER_CHARIOT, silverChariotTooltip));
-    public static final RegistryObject<Item> SUMMON_THE_WORLD = ITEMS.register("summon_the_world", () -> new StandArrowItem(new Item.Properties().maxStackSize(1).rarity(Rarity.create("the_world", TextFormatting.YELLOW)).group(JojoItemGroup.INSTANCE), Util.StandID.THE_WORLD, theWorldTooltip));
+    public static final RegistryObject<Item> STAND_ARROW = ITEMS.register("stand_arrow", () -> new StandArrowItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON).tab(JojoItemGroup.INSTANCE), 0, "On use, grants the user the power of a STAND."));
+    public static final RegistryObject<Item> SUMMON_KING_CRIMSON = ITEMS.register("summon_king_crimson", () -> new StandArrowItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE).tab(JojoItemGroup.INSTANCE), Util.StandID.KING_CRIMSON, kingCrimsonTooltip));
+    public static final RegistryObject<Item> SUMMON_KILLER_QUEEN = ITEMS.register("summon_killer_queen", () -> new StandArrowItem(new Item.Properties().stacksTo(1).rarity(Rarity.COMMON).tab(JojoItemGroup.INSTANCE), Util.StandID.KILLER_QUEEN, killerQueenTooltip));
+    public static final RegistryObject<Item> SUMMON_SILVER_CHARIOT = ITEMS.register("summon_silver_chariot", () -> new StandArrowItem(new Item.Properties().stacksTo(1).rarity(Rarity.COMMON).tab(JojoItemGroup.INSTANCE), Util.StandID.SILVER_CHARIOT, silverChariotTooltip));
+    static StandArrowTooltip starPlatinumTooltip = new StandArrowTooltip("Star Platinum's speed and power are bested only by its ability to stop time. The ultimate close-quarters combatant.")
+            .addAbility("Passive 1 - Momentum Barrage", "Star Platinum's barrage is really powerful, but using it drains momentum until empty. When out of momentum due to this effect, stop barraging.")
+            .addAbility("Passive 2 - Survival Reflex", "If Star Platinum has been unsummoned for over a minute, when you take fatal ATTACK damage: survive it with 2 hearts, summon Star Platinum, and instantly use a full charge taunt. When summoned this way, Star Platinum starts with 50 energy. This passive goes on cooldown for ten minutes.")
+            .addAbility("Held Input - Taunt", "When released, stop time to move all entities away from Star Platinum's master. The distance is determined by how long it is charged. Drains energy to charge. Cancels moves of any stand user hit. Has no effect while time is stopped.")
+            .addAbility("Ability 1 - Time Stop", "Star Platinum begins to stop time. This can be cancelled by attacking its master. If cancelled in this way, lose 30 energy. While time is stopped, input the ability again to end Time Stop early. Costs 11 energy per second.")
+            .addAbility("Time Stop: Stopped Entities", "Entities under the influence of Time Stop take half damage from all sources. All damage is received after the stop is ended. Attacking entities during Time Stop does not grant momentum.")
+            .addAbility("Ability 2 - Quick Stop", "Instantly teleport a short distance forward. Can not be used while time is stopped or if Star Platinum's master has been attacked in the last 2 seconds. Costs 40 energy.");
 
-    public static final RegistryObject<Item> STAND_DISC = ITEMS.register("stand_disc", () -> new StandDiscItem(new Item.Properties().maxStackSize(1).group(JojoItemGroup.INSTANCE)));
+    static StandArrowTooltip purpleHazeTooltip = new StandArrowTooltip("Purple Haze frappe comme un stand de poing, puis répand le poison ou part chasser seul.")
+            .addAbility("Clic - Coup", "Enchaîne le même jab que The World, poing droit puis poing gauche. Chaque coup empoisonne la cible.")
+            .addAbility("Accroupi + clic - Barrage", "Enchaîne le barrage de The World, sans arrêt du temps.")
+            .addAbility("Capacité 1 - Zone de poison", "Pose un nuage violet devant toi, 4 blocs de rayon pendant 8 secondes. Tout ce qui reste dedans, sauf toi, est empoisonné. Coûte 40 d'énergie.")
+            .addAbility("Capacité 2 - Chasse", "Purple Haze s'éloigne et attaque tout seul les monstres hostiles autour de toi. Coûte 20 d'énergie, puis 8 par seconde. Relance la capacité pour le rappeler.");
+
+    static StandArrowTooltip whitesnakeTooltip = new StandArrowTooltip("Whitesnake frappe de près. Sa première compétence retire le stand d'un joueur qu'il touche et te donne le disque.")
+            .addAbility("Clic - Coup", "Jab, poing droit puis poing gauche.")
+            .addAbility("Accroupi + clic - Barrage", "Enchaîne les coups, sans arrêt du temps.")
+            .addAbility("Capacité 1 - Disque", "Sur un joueur qui a un stand, le stand passe sur un disque dans ton inventaire. Il le récupère en utilisant le disque. Sur n'importe qui d'autre, cécité et lenteur. Coûte 45 d'énergie, 30 pour un disque de mémoire.");
+
+    public static final RegistryObject<Item> SUMMON_THE_WORLD = ITEMS.register("summon_the_world", () -> new StandArrowItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON).tab(JojoItemGroup.INSTANCE), Util.StandID.THE_WORLD, theWorldTooltip));
+    public static final RegistryObject<Item> SUMMON_PURPLE_HAZE = ITEMS.register("summon_purple_haze", () -> new StandArrowItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON).tab(JojoItemGroup.INSTANCE), Util.StandID.PURPLE_HAZE, purpleHazeTooltip));
+    public static final RegistryObject<Item> SUMMON_STAR_PLATINUM = ITEMS.register("summon_star_platinum", () -> new StandArrowItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON).tab(JojoItemGroup.INSTANCE), Util.StandID.STAR_PLATINUM, starPlatinumTooltip));
+    public static final RegistryObject<Item> SUMMON_WHITESNAKE = ITEMS.register("summon_whitesnake", () -> new StandArrowItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON).tab(JojoItemGroup.INSTANCE), Util.StandID.WHITESNAKE, whitesnakeTooltip));
+
+    public static final RegistryObject<Item> STAND_DISC = ITEMS.register("stand_disc", () -> new StandDiscItem(new Item.Properties().stacksTo(1).tab(JojoItemGroup.INSTANCE)));
+
+    public static final RegistryObject<Item> REQUIEM_ARROW = ITEMS.register("requiem_arrow", () -> new RequiemArrowItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).tab(JojoItemGroup.INSTANCE)));
+
+    public static final RegistryObject<Item> ROKAKAKA = ITEMS.register("rokakaka", () -> new RokakakaItem(new Item.Properties()
+            .rarity(Rarity.RARE)
+            .tab(JojoItemGroup.INSTANCE)
+            .food(new FoodProperties.Builder().nutrition(4).saturationMod(0.3F).alwaysEat().build())));
 
     public static class StandArrowTooltip{ //Unneeded? Yes!
-        private final StringTextComponent moveset;
-        private final StringTextComponent description;
+        private final TextComponent moveset;
+        private final TextComponent description;
 
-        Style descriptionStyle = Style.EMPTY.setFormatting(TextFormatting.GOLD).setUnderlined(true);
-        Style abilityNameStyle = Style.EMPTY.setFormatting(TextFormatting.GRAY);
-        Style abilityDescriptionStyle = Style.EMPTY.setFormatting(TextFormatting.DARK_GRAY).setItalic(true).setUnderlined(false);
+        Style descriptionStyle = Style.EMPTY.applyFormat(ChatFormatting.GOLD).setUnderlined(true);
+        Style abilityNameStyle = Style.EMPTY.applyFormat(ChatFormatting.GRAY);
+        Style abilityDescriptionStyle = Style.EMPTY.applyFormat(ChatFormatting.DARK_GRAY).withItalic(true).setUnderlined(false);
 
         public StandArrowTooltip(String descriptionIn){
-            moveset = new StringTextComponent("");
-            description = new StringTextComponent(descriptionIn);
+            moveset = new TextComponent("");
+            description = new TextComponent(descriptionIn);
             description.setStyle(descriptionStyle);
         }
 
         public StandArrowTooltip addAbility(String abilityName, String abilityDescription){
-            if(!moveset.equals(new StringTextComponent(""))) {
-                moveset.appendSibling(new StringTextComponent("\n").setStyle(abilityNameStyle));
+            if(!moveset.equals(new TextComponent(""))) {
+                moveset.append(new TextComponent("\n").setStyle(abilityNameStyle));
             }
-            moveset.appendSibling(new StringTextComponent(abilityName + ":").setStyle(abilityNameStyle));
-            moveset.appendSibling(new StringTextComponent(" " + abilityDescription).setStyle(abilityDescriptionStyle));
+            moveset.append(new TextComponent(abilityName + ":").setStyle(abilityNameStyle));
+            moveset.append(new TextComponent(" " + abilityDescription).setStyle(abilityDescriptionStyle));
             return this;
         }
 
-        public StringTextComponent getDescription(){
+        public TextComponent getDescription(){
             return description;
         }
 
-        public StringTextComponent getMoveset(){
+        public TextComponent getMoveset(){
             return moveset;
         }
     }

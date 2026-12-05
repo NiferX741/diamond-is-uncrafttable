@@ -1,9 +1,9 @@
 package io.github.halffocused.diamond_is_uncraftable.client.gui;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.AbstractGui;
+import net.minecraft.client.gui.GuiComponent;
 
-public class StandLevelGUI extends AbstractGui
+public class StandLevelGUI extends GuiComponent
 {
     public static final Minecraft mc = Minecraft.getInstance();
 
@@ -12,13 +12,13 @@ public class StandLevelGUI extends AbstractGui
 
     public StandLevelGUI()
     {
-        width = mc.getMainWindow().getScaledWidth();
-        height = mc.getMainWindow().getScaledHeight();
+        width = mc.getWindow().getGuiScaledWidth();
+        height = mc.getWindow().getGuiScaledHeight();
     }
 
     public void renderLevelScreen(){
-        drawCenteredString(null, mc.fontRenderer, "Stand Leveling: ", 10 + mc.fontRenderer.getStringWidth("Stand Leveling: ") / 2, height - 2 * (mc.fontRenderer.FONT_HEIGHT + 4), Integer.parseInt("FFAA00", 16));
-        drawCenteredString(null, mc.fontRenderer, "Current Points: ", 10 + mc.fontRenderer.getStringWidth("Current Points: ") / 2, height - (mc.fontRenderer.FONT_HEIGHT + 4), Integer.parseInt("FFAA00", 16));
+        drawCenteredString(null, mc.font, "Stand Leveling: ", 10 + mc.font.width("Stand Leveling: ") / 2, height - 2 * (mc.font.lineHeight + 4), Integer.parseInt("FFAA00", 16));
+        drawCenteredString(null, mc.font, "Current Points: ", 10 + mc.font.width("Current Points: ") / 2, height - (mc.font.lineHeight + 4), Integer.parseInt("FFAA00", 16));
 
     }
 }

@@ -2,16 +2,16 @@ package io.github.halffocused.diamond_is_uncraftable.capability;
 
 import io.github.halffocused.diamond_is_uncraftable.DiamondIsUncraftable;
 import io.github.halffocused.diamond_is_uncraftable.network.message.server.SSyncCombatCapabilityCombat;
-import net.minecraft.entity.Entity;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.nbt.INBT;
-import net.minecraft.util.Direction;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.core.Direction;
 import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.CapabilityInject;
 import net.minecraftforge.common.capabilities.CapabilityManager;
+import net.minecraftforge.common.capabilities.CapabilityToken;
 import net.minecraftforge.common.capabilities.ICapabilitySerializable;
 import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.fml.network.PacketDistributor;
+import net.minecraftforge.network.PacketDistributor;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -21,9 +21,9 @@ import static io.github.halffocused.diamond_is_uncraftable.util.Util.Null;
 /**
  * The {@link Capability} used for storing combat related values like hit-stun.
  */
-public class CombatCapability implements ICapabilitySerializable<INBT> {
-    @CapabilityInject(CombatCapability.class)
-    public static final Capability<CombatCapability> COMBAT = Null(); //Null method suppresses warnings
+public class CombatCapability implements ICapabilitySerializable<Tag> {
+    public static final Capability<CombatCapability> COMBAT = CapabilityManager.get(new CapabilityToken<>(){});
+    public static CapStorage<CombatCapability> STORAGE; //Null method suppresses warnings
     private final Entity entity;
     private int hitstun = 0;
 
@@ -42,21 +42,21 @@ public class CombatCapability implements ICapabilitySerializable<INBT> {
     }
 
     public static void register() {
-        CapabilityManager.INSTANCE.register(CombatCapability.class, new Capability.IStorage<CombatCapability>() {
+        STORAGE = new CapStorage<CombatCapability>() {
             @Nonnull
             @Override
-            public INBT writeNBT(Capability<CombatCapability> capability, CombatCapability instance, Direction side) {
-                CompoundNBT nbt = new CompoundNBT();
+            public Tag writeNBT(Capability<CombatCapability> capability, CombatCapability instance, Direction side) {
+                CompoundTag nbt = new CompoundTag();
                 nbt.putInt("hitstun", instance.getHitstun());
                 return nbt;
             }
 
             @Override
-            public void readNBT(Capability<CombatCapability> capability, CombatCapability instance, Direction side, INBT nbt) {
-                CompoundNBT compoundNBT = (CompoundNBT) nbt;
+            public void readNBT(Capability<CombatCapability> capability, CombatCapability instance, Direction side, Tag nbt) {
+                CompoundTag compoundNBT = (CompoundTag) nbt;
                 instance.hitstun = compoundNBT.getInt("hitstun");
             }
-        }, () -> new CombatCapability(Null()));
+        };
     }
 
     public int getHitstun() {
@@ -76,7 +76,7 @@ public class CombatCapability implements ICapabilitySerializable<INBT> {
      * Called to update the {@link Capability} to the client.
      */
     public void onDataUpdated() {
-        if (!entity.world.isRemote)
+        if (!entity.level.isClientSide)
             DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> entity), new SSyncCombatCapabilityCombat(this));
     }
 
@@ -87,12 +87,12 @@ public class CombatCapability implements ICapabilitySerializable<INBT> {
     }
 
     @Override
-    public INBT serializeNBT() {
-        return CombatCapability.COMBAT.getStorage().writeNBT(COMBAT, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null);
+    public Tag serializeNBT() {
+        return STORAGE.writeNBT(COMBAT, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null);
     }
 
     @Override
-    public void deserializeNBT(INBT nbt) {
-        CombatCapability.COMBAT.getStorage().readNBT(COMBAT, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null, nbt);
+    public void deserializeNBT(Tag nbt) {
+        STORAGE.readNBT(COMBAT, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null, nbt);
     }
 }

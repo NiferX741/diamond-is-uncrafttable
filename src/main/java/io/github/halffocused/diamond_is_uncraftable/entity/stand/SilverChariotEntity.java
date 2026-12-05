@@ -9,18 +9,18 @@ import io.github.halffocused.diamond_is_uncraftable.network.message.server.SSync
 import io.github.halffocused.diamond_is_uncraftable.util.*;
 import io.github.halffocused.diamond_is_uncraftable.util.movesets.HoveringMoveHandler;
 import io.github.halffocused.diamond_is_uncraftable.util.movesets.MovementAnimationHolder;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.potion.EffectInstance;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.SoundCategory;
-import net.minecraft.util.SoundEvent;
-import net.minecraft.util.SoundEvents;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.vector.Vector3d;
-import net.minecraft.world.World;
-import net.minecraftforge.fml.network.PacketDistributor;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.Level;
+import net.minecraftforge.network.PacketDistributor;
 import software.bernie.geckolib3.core.IAnimatable;
 import software.bernie.geckolib3.core.PlayState;
 import software.bernie.geckolib3.core.builder.AnimationBuilder;
@@ -48,40 +48,40 @@ public class SilverChariotEntity extends AbstractStandEntity implements IAnimata
     final int ARMOR_OFF_FRAME = 40;
 
     AttackFramedata jabData = new AttackFramedata(22)
-            .addDamageFrame(6, 1, Vector3d.ZERO, 2.6, 3)
-            .addDamageFrame(8, 1, Vector3d.ZERO, 2.6, 3)
-            .addDamageFrame(10, 1, Vector3d.ZERO, 2.6, 3)
-            .addDamageFrame(12, 1, Vector3d.ZERO, 2.6, 3)
-            .addDamageFrame(14, 2, Vector3d.ZERO, 2.6, 3);
+            .addDamageFrame(6, 1, Vec3.ZERO, 2.6, 3)
+            .addDamageFrame(8, 1, Vec3.ZERO, 2.6, 3)
+            .addDamageFrame(10, 1, Vec3.ZERO, 2.6, 3)
+            .addDamageFrame(12, 1, Vec3.ZERO, 2.6, 3)
+            .addDamageFrame(14, 2, Vec3.ZERO, 2.6, 3);
 
     AttackFramedata fastJabData = new AttackFramedata(16)
-            .addDamageFrame(6, 1, Vector3d.ZERO, 2.6, 4)
-            .addDamageFrame(7, 1, Vector3d.ZERO, 2.6, 4)
-            .addDamageFrame(8, 1, Vector3d.ZERO, 2.6, 4)
-            .addDamageFrame(9, 1, Vector3d.ZERO, 2.6, 4)
-            .addDamageFrame(10, 2, Vector3d.ZERO, 2.6, 4)
-            .addDamageFrame(12, 2, Vector3d.ZERO, 2.6, 4)
-            .addDamageFrame(14, 2, new Vector3d(0, 0.45, 0), 2.6, 4);
+            .addDamageFrame(6, 1, Vec3.ZERO, 2.6, 4)
+            .addDamageFrame(7, 1, Vec3.ZERO, 2.6, 4)
+            .addDamageFrame(8, 1, Vec3.ZERO, 2.6, 4)
+            .addDamageFrame(9, 1, Vec3.ZERO, 2.6, 4)
+            .addDamageFrame(10, 2, Vec3.ZERO, 2.6, 4)
+            .addDamageFrame(12, 2, Vec3.ZERO, 2.6, 4)
+            .addDamageFrame(14, 2, new Vec3(0, 0.45, 0), 2.6, 4);
 
     AttackFramedata barrageData = new AttackFramedata(47)
-            .addDamageFrame(4, 2, Vector3d.ZERO, 2.2, 2)
-            .addDamageFrame(9, 2, Vector3d.ZERO, 2.4, 2)
-            .generateInterval(16, 38, 2, 1, Vector3d.ZERO, 2.6, 3);
+            .addDamageFrame(4, 2, Vec3.ZERO, 2.2, 2)
+            .addDamageFrame(9, 2, Vec3.ZERO, 2.4, 2)
+            .generateInterval(16, 38, 2, 1, Vec3.ZERO, 2.6, 3);
 
     AttackFramedata spinAttack = new AttackFramedata(20)
-            .addRadialDamageFrame(1, 2, new Vector3d(0, 0.4, 0), 4)
-            .generateRadialInterval(0, 20, 2, 1, Vector3d.ZERO, 5);
+            .addRadialDamageFrame(1, 2, new Vec3(0, 0.4, 0), 4)
+            .generateRadialInterval(0, 20, 2, 1, Vec3.ZERO, 5);
 
     AttackFramedata countering = new AttackFramedata(15);
 
     AttackFramedata counterSlash = new AttackFramedata(60)
-            .addRadialDamageFrame(1, 2, new Vector3d(0, 0.4, 0), 5)
+            .addRadialDamageFrame(1, 2, new Vec3(0, 0.4, 0), 5)
             .addMenacingFrame(1)
             .addMessageFrame(1, 2, null, null)
-            .generateRadialInterval(18, 30, 2, 4, Vector3d.ZERO, 5);
+            .generateRadialInterval(18, 30, 2, 4, Vec3.ZERO, 5);
 
     AttackFramedata shedArmor = new AttackFramedata(55)
-            .addRadialDamageFrame(ARMOR_OFF_FRAME, 3, Vector3d.ZERO, 8, false)
+            .addRadialDamageFrame(ARMOR_OFF_FRAME, 3, Vec3.ZERO, 8, false)
             .addMessageFrame(54, 3, null, null);
 
     AttackFramedata armorOn = new AttackFramedata(45);
@@ -109,8 +109,8 @@ public class SilverChariotEntity extends AbstractStandEntity implements IAnimata
 
 
 
-    public SilverChariotEntity(EntityType<? extends AbstractStandEntity> type, World world) {
-        super(type, world);
+    public SilverChariotEntity(EntityType<? extends AbstractStandEntity> type, Level level) {
+        super(type, level);
     }
 
     public boolean hasArmor() {
@@ -125,7 +125,7 @@ public class SilverChariotEntity extends AbstractStandEntity implements IAnimata
             }
         }else{
             Stand.getLazyOptional(master).ifPresent(props -> {
-                if (props.getCooldown() <= 0 && master.hurtResistantTime == 0 && spendEnergy(40)) {
+                if (props.getCooldown() <= 0 && master.invulnerableTime == 0 && spendEnergy(40)) {
                     if (controller.isActionable()) {
                         controller.setMoveActive(5);
                     }
@@ -143,15 +143,15 @@ public class SilverChariotEntity extends AbstractStandEntity implements IAnimata
     public void setHasArmor(boolean hasArmor) {
         if(!initialArmorSet){
             this.hasArmor = hasArmor;
-            if (!world.isRemote) //Packet is necessary because hasArmor can change after the entity has spawned, after IEntityAdditionalSpawnData#writeSpawnData has already fired.
-                DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> this), new SSyncSilverChariotArmorPacket(getEntityId(), hasArmor()));
+            if (!level.isClientSide) //Packet is necessary because hasArmor can change after the entity has spawned, after IEntityAdditionalSpawnData#writeSpawnData has already fired.
+                DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> this), new SSyncSilverChariotArmorPacket(getId(), hasArmor()));
                 initialArmorSet = true;
         }else {
 
             if (!hasArmor()) {
-                if (this.ticksExisted < 10) {
-                    if (!world.isRemote) //Packet is necessary because hasArmor can change after the entity has spawned, after IEntityAdditionalSpawnData#writeSpawnData has already fired.
-                        DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> this), new SSyncSilverChariotArmorPacket(getEntityId(), hasArmor()));
+                if (this.tickCount < 10) {
+                    if (!level.isClientSide) //Packet is necessary because hasArmor can change after the entity has spawned, after IEntityAdditionalSpawnData#writeSpawnData has already fired.
+                        DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> this), new SSyncSilverChariotArmorPacket(getId(), hasArmor()));
                 } else {
                     if (controller.isActionable()) {
                         controller.setMoveActive(8);
@@ -159,8 +159,8 @@ public class SilverChariotEntity extends AbstractStandEntity implements IAnimata
                         Stand.getLazyOptional(master).ifPresent(props -> {
                             props.setAbility(false);
                         });
-                        if (!world.isRemote) //Packet is necessary because hasArmor can change after the entity has spawned, after IEntityAdditionalSpawnData#writeSpawnData has already fired.
-                            DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> this), new SSyncSilverChariotArmorPacket(getEntityId(), hasArmor()));
+                        if (!level.isClientSide) //Packet is necessary because hasArmor can change after the entity has spawned, after IEntityAdditionalSpawnData#writeSpawnData has already fired.
+                            DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> this), new SSyncSilverChariotArmorPacket(getId(), hasArmor()));
                     }
                 }
             } else {
@@ -170,8 +170,8 @@ public class SilverChariotEntity extends AbstractStandEntity implements IAnimata
                     Stand.getLazyOptional(master).ifPresent(props -> {
                         props.setAbility(true);
                     });
-                    if (!world.isRemote) //Packet is necessary because hasArmor can change after the entity has spawned, after IEntityAdditionalSpawnData#writeSpawnData has already fired.
-                        DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> this), new SSyncSilverChariotArmorPacket(getEntityId(), hasArmor()));
+                    if (!level.isClientSide) //Packet is necessary because hasArmor can change after the entity has spawned, after IEntityAdditionalSpawnData#writeSpawnData has already fired.
+                        DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> this), new SSyncSilverChariotArmorPacket(getId(), hasArmor()));
                 }
             }
         }
@@ -198,11 +198,11 @@ public class SilverChariotEntity extends AbstractStandEntity implements IAnimata
                         props.setAbilityActive(!hasArmor && props.getMomentum() > 0);
                         if (!hasArmor()) {
                             if (props.getTimeLeft() % 20 == 0 && !master.isCreative())
-                                master.getFoodStats().addStats(-1, 0);
-                            world.playSound(null, new BlockPos(getPosX(), getPosY(), getPosZ()), SoundEvents.ENTITY_GENERIC_EXPLODE, getSoundCategory(), 2.0f, 1.0f);
+                                master.getFoodData().eat(-1, 0);
+                            level.playSound(null, new BlockPos(getX(), getY(), getZ()), SoundEvents.GENERIC_EXPLODE, getSoundSource(), 2.0f, 1.0f);
                         }
                 }
-                if(!world.isRemote) {
+                if(!level.isClientSide) {
                     if (!(controller.isMoveActive())) {
                         props.setCounterBuffer(false);
                     }
@@ -210,15 +210,15 @@ public class SilverChariotEntity extends AbstractStandEntity implements IAnimata
                         hasMoveHitOnce = false;
                     }
                     boolean shouldRemoveStrength = false;
-                    for(EffectInstance effect : getMaster().getActivePotionEffects()){
-                        if(effect.getPotion().equals(EffectInit.STAND_STRENGTH.get())){
+                    for(MobEffectInstance effect : getMaster().getActiveEffects()){
+                        if(effect.getEffect().equals(EffectInit.STAND_STRENGTH.get())){
                             if(!spendEnergy((2.5 / 20.0) * (effect.getAmplifier() + 1), true)){
                                 shouldRemoveStrength = true;
                             }
                         }
                     }
                     if(shouldRemoveStrength){
-                        master.removePotionEffect(EffectInit.STAND_STRENGTH.get());
+                        master.removeEffect(EffectInit.STAND_STRENGTH.get());
                         addEnergy(50);
                     }
 
@@ -228,8 +228,8 @@ public class SilverChariotEntity extends AbstractStandEntity implements IAnimata
 
                         SoundEvent soundEvent;
 
-                        if(rand.nextInt(4) == 0){
-                            switch (rand.nextInt(3)){
+                        if(this.random.nextInt(4) == 0){
+                            switch (this.random.nextInt(3)){
                                 case 0: {
                                     soundEvent = SoundInit.ARMOR_OFF_1.get();
                                     break;
@@ -244,12 +244,12 @@ public class SilverChariotEntity extends AbstractStandEntity implements IAnimata
                                 }
                             }
 
-                            world.playSound(null, this.getPosX(), this.getPosY(), this.getPosZ(), soundEvent, SoundCategory.HOSTILE, 1.0f, 0.6f / (rand.nextFloat() * 0.3f + 1) * 3.5f);
+                            level.playSound(null, this.getX(), this.getY(), this.getZ(), soundEvent, SoundSource.HOSTILE, 1.0f, 0.6f / (this.random.nextFloat() * 0.3f + 1) * 3.5f);
                         }
                     }
 
-                    if(controller.getActiveMove().getId() == 9 && rand.nextInt(9) == 0){
-                        Util.spawnParticle(this, 9, getPosX(), getPosY() + this.getEyeHeight(), getPosZ(), 1.8, 1.8, 1.8, 1);
+                    if(controller.getActiveMove().getId() == 9 && this.random.nextInt(9) == 0){
+                        Util.spawnParticle(this, 9, getX(), getY() + this.getEyeHeight(), getZ(), 1.8, 1.8, 1.8, 1);
                     }
                 }
 
@@ -295,7 +295,7 @@ public class SilverChariotEntity extends AbstractStandEntity implements IAnimata
 
     private <E extends IAnimatable> PlayState predicate(AnimationEvent<E> event)
     {
-        if(world.isRemote) {
+        if (level.isClientSide && currentAnimation != null) {
             event.getController().setAnimation(new AnimationBuilder().addAnimation(currentAnimation, animationLooping));
         }
         return PlayState.CONTINUE;
@@ -309,11 +309,11 @@ public class SilverChariotEntity extends AbstractStandEntity implements IAnimata
         }
         if(message1 == 1){
 
-            SilverChariotSwordEntity swordEntity = new SilverChariotSwordEntity(world, this, master);
-            swordEntity.setPosition(master.getPosX(), master.getPosY() + master.getEyeHeight(), master.getPosZ());
-            swordEntity.shoot(getMaster(), master.rotationPitch, master.rotationYaw, 4f, Float.MIN_VALUE);
+            SilverChariotSwordEntity swordEntity = new SilverChariotSwordEntity(level, this, master);
+            swordEntity.setPos(master.getX(), master.getY() + master.getEyeHeight(), master.getZ());
+            swordEntity.shoot(getMaster(), master.getXRot(), master.getYRot(), 4f, Float.MIN_VALUE);
 
-            world.addEntity(swordEntity);
+            level.addFreshEntity(swordEntity);
 
 
             Util.applyUnactionableTicks(master, 120);
@@ -344,23 +344,23 @@ public class SilverChariotEntity extends AbstractStandEntity implements IAnimata
 
     @Override
     public void onHit(LivingEntity entity, float damage) {
-        if(!world.isRemote()) {
+        if(!level.isClientSide()) {
             if (!hasArmor()) {
                 addEnergy(1);
             }
 
             if(!hasMoveHitOnce){
-                EffectInstance newEffect = null;
-                for(EffectInstance effect : getMaster().getActivePotionEffects()){
-                    if(effect.getPotion().equals(EffectInit.STAND_STRENGTH.get())){
-                        newEffect = new EffectInstance(EffectInit.STAND_STRENGTH.get(), 100, Math.min(effect.getAmplifier() + 1, 6));
+                MobEffectInstance newEffect = null;
+                for(MobEffectInstance effect : getMaster().getActiveEffects()){
+                    if(effect.getEffect().equals(EffectInit.STAND_STRENGTH.get())){
+                        newEffect = new MobEffectInstance(EffectInit.STAND_STRENGTH.get(), 100, Math.min(effect.getAmplifier() + 1, 6));
                     }
                 }
                 if(newEffect == null){
-                    newEffect = new EffectInstance(EffectInit.STAND_STRENGTH.get(), 100, 0);
+                    newEffect = new MobEffectInstance(EffectInit.STAND_STRENGTH.get(), 100, 0);
                 }
-                master.removePotionEffect(EffectInit.STAND_STRENGTH.get());
-                master.addPotionEffect(newEffect);
+                master.removeEffect(EffectInit.STAND_STRENGTH.get());
+                master.addEffect(newEffect);
                 hasMoveHitOnce = true;
             }
         }

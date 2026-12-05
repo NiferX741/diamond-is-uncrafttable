@@ -2,12 +2,12 @@ package io.github.halffocused.diamond_is_uncraftable.network.message.client;
 
 import io.github.halffocused.diamond_is_uncraftable.capability.StandPerWorldCapability;
 import io.github.halffocused.diamond_is_uncraftable.network.message.IMessage;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.network.PacketBuffer;
-import net.minecraft.world.World;
-import net.minecraft.world.DimensionType;
-import net.minecraftforge.fml.network.NetworkDirection;
-import net.minecraftforge.fml.network.NetworkEvent.Context;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkEvent.Context;
 
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -28,13 +28,13 @@ public class CAddStandToWorldData implements IMessage<CAddStandToWorldData> {
     public void handle(CAddStandToWorldData message, Supplier<Context> ctx) {
         if (ctx.get().getDirection() == NetworkDirection.PLAY_TO_SERVER) {
             ctx.get().enqueueWork(() -> {
-                PlayerEntity sender = ctx.get().getSender();
+                Player sender = ctx.get().getSender();
                 assert sender != null;
-                World world = sender.world;
+                Level world = sender.level;
                 if (world != null)
-                    if (!world.isRemote) {
-                        Objects.requireNonNull(world.getServer()).getWorld(world.getDimensionKey());
-                        StandPerWorldCapability.getLazyOptional(world.getServer().getWorld(world.getDimensionKey())).ifPresent(uniqueStandHandler -> {
+                    if (!world.isClientSide) {
+                        Objects.requireNonNull(world.getServer()).getLevel(world.dimension());
+                        StandPerWorldCapability.getLazyOptional(world.getServer().getLevel(world.dimension())).ifPresent(uniqueStandHandler -> {
                             uniqueStandHandler.addTakenStandId(standId);
                         });
                     }
@@ -44,12 +44,12 @@ public class CAddStandToWorldData implements IMessage<CAddStandToWorldData> {
     }
 
     @Override
-    public void encode(CAddStandToWorldData message, PacketBuffer buffer) {
+    public void encode(CAddStandToWorldData message, FriendlyByteBuf buffer) {
         buffer.writeInt(message.standId);
     }
 
     @Override
-    public CAddStandToWorldData decode(PacketBuffer buffer) {
+    public CAddStandToWorldData decode(FriendlyByteBuf buffer) {
         return new CAddStandToWorldData(
             buffer.readInt()
         );

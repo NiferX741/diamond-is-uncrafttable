@@ -5,11 +5,11 @@ import io.github.halffocused.diamond_is_uncraftable.capability.StandEffects;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.*;
 import io.github.halffocused.diamond_is_uncraftable.network.message.IMessage;
 import io.github.halffocused.diamond_is_uncraftable.util.globalabilities.BitesTheDustHelper;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.network.PacketBuffer;
-import net.minecraft.world.World;
-import net.minecraftforge.fml.network.NetworkDirection;
-import net.minecraftforge.fml.network.NetworkEvent.Context;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.level.Level;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkEvent.Context;
 
 import java.util.function.Supplier;
 
@@ -26,12 +26,12 @@ public class CSyncStandAbilitiesPacket implements IMessage<CSyncStandAbilitiesPa
     }
 
     @Override
-    public void encode(CSyncStandAbilitiesPacket message, PacketBuffer buffer) {
+    public void encode(CSyncStandAbilitiesPacket message, FriendlyByteBuf buffer) {
         buffer.writeByte(message.action);
     }
 
     @Override
-    public CSyncStandAbilitiesPacket decode(PacketBuffer buffer) {
+    public CSyncStandAbilitiesPacket decode(FriendlyByteBuf buffer) {
         return new CSyncStandAbilitiesPacket(buffer.readByte());
     }
 
@@ -40,16 +40,16 @@ public class CSyncStandAbilitiesPacket implements IMessage<CSyncStandAbilitiesPa
     public void handle(CSyncStandAbilitiesPacket message, Supplier<Context> ctx) {
         if (ctx.get().getDirection() == NetworkDirection.PLAY_TO_SERVER) {
             ctx.get().enqueueWork(() -> {
-                PlayerEntity sender = ctx.get().getSender();
+                Player sender = ctx.get().getSender();
                 if (sender == null) return;
-                World world = sender.world;
+                Level world = sender.level;
                 if (world != null) {
-                    if (!world.isRemote) {
+                    if (!world.isClientSide) {
                         Stand.getLazyOptional(sender).ifPresent(props -> {
                             if(props.getStandOn()) {
                                 switch (props.getStandID()) {
                                     case KING_CRIMSON: {
-                                        world.getServer().getWorld(sender.world.getDimensionKey()).getEntities()
+                                        java.util.stream.StreamSupport.stream(world.getServer().getLevel(sender.level.dimension()).getAllEntities().spliterator(), false)
                                                 .filter(entity -> entity instanceof KingCrimsonEntity)
                                                 .filter(entity -> ((KingCrimsonEntity) entity).getMaster().equals(sender))
                                                 .forEach(entity -> {
@@ -63,7 +63,7 @@ public class CSyncStandAbilitiesPacket implements IMessage<CSyncStandAbilitiesPa
                                     case KILLER_QUEEN:
                                     case KILLER_QUEEN_BTD: {
                                         if (StandEffects.getCapabilityFromEntity(sender).isThreeFreeze()) return;
-                                        world.getServer().getWorld(sender.world.getDimensionKey()).getEntities()
+                                        java.util.stream.StreamSupport.stream(world.getServer().getLevel(sender.level.dimension()).getAllEntities().spliterator(), false)
                                                 .filter(entity -> entity instanceof KillerQueenEntity)
                                                 .filter(entity -> ((KillerQueenEntity) entity).getMaster().equals(sender))
                                                 .forEach(entity -> {
@@ -86,8 +86,9 @@ public class CSyncStandAbilitiesPacket implements IMessage<CSyncStandAbilitiesPa
                                                 });
                                         break;
                                     }
+                                    case STAR_PLATINUM:
                                     case THE_WORLD: {
-                                        world.getServer().getWorld(sender.world.getDimensionKey()).getEntities()
+                                        java.util.stream.StreamSupport.stream(world.getServer().getLevel(sender.level.dimension()).getAllEntities().spliterator(), false)
                                                 .filter(entity -> entity instanceof TheWorldEntity)
                                                 .filter(entity -> ((TheWorldEntity) entity).getMaster().equals(sender))
                                                 .forEach(entity -> {
@@ -107,7 +108,7 @@ public class CSyncStandAbilitiesPacket implements IMessage<CSyncStandAbilitiesPa
                                         break;
                                     }
                                     case STICKY_FINGERS: {
-                                        world.getServer().getWorld(sender.world.getDimensionKey()).getEntities()
+                                        java.util.stream.StreamSupport.stream(world.getServer().getLevel(sender.level.dimension()).getAllEntities().spliterator(), false)
                                                 .filter(entity -> entity instanceof StickyFingersEntity)
                                                 .filter(entity -> ((StickyFingersEntity) entity).getMaster().equals(sender))
                                                 .forEach(entity -> {
@@ -131,8 +132,32 @@ public class CSyncStandAbilitiesPacket implements IMessage<CSyncStandAbilitiesPa
                                         break;
                                     }
 
+                                    case WHITESNAKE: {
+                                        java.util.stream.StreamSupport.stream(world.getServer().getLevel(sender.level.dimension()).getAllEntities().spliterator(), false)
+                                                .filter(entity -> entity instanceof WhitesnakeEntity)
+                                                .filter(entity -> ((WhitesnakeEntity) entity).getMaster().equals(sender))
+                                                .forEach(entity -> {
+                                                    if (message.action == 1) {
+                                                        ((WhitesnakeEntity) entity).extractDisc();
+                                                    }
+                                                });
+                                        break;
+                                    }
+                                    case PURPLE_HAZE: {
+                                        java.util.stream.StreamSupport.stream(world.getServer().getLevel(sender.level.dimension()).getAllEntities().spliterator(), false)
+                                                .filter(entity -> entity instanceof PurpleHazeEntity)
+                                                .filter(entity -> ((PurpleHazeEntity) entity).getMaster().equals(sender))
+                                                .forEach(entity -> {
+                                                    if (message.action == 1) {
+                                                        ((PurpleHazeEntity) entity).poisonZone();
+                                                    } else if (message.action == 2) {
+                                                        ((PurpleHazeEntity) entity).toggleHunt();
+                                                    }
+                                                });
+                                        break;
+                                    }
                                     case SILVER_CHARIOT: {
-                                        world.getServer().getWorld(sender.world.getDimensionKey()).getEntities()
+                                        java.util.stream.StreamSupport.stream(world.getServer().getLevel(sender.level.dimension()).getAllEntities().spliterator(), false)
                                                 .filter(entity -> entity instanceof SilverChariotEntity)
                                                 .filter(entity -> ((SilverChariotEntity) entity).getMaster().equals(sender))
                                                 .forEach(entity -> {
@@ -147,15 +172,15 @@ public class CSyncStandAbilitiesPacket implements IMessage<CSyncStandAbilitiesPa
                             }else{ //Stand off abilities
                                 switch (props.getStandID()) {
                                     case KILLER_QUEEN_BTD: {
-                                        world.getServer().getWorld(sender.world.getDimensionKey()).getEntities()
-                                                .filter(entity -> entity instanceof PlayerEntity)
+                                        java.util.stream.StreamSupport.stream(world.getServer().getLevel(sender.level.dimension()).getAllEntities().spliterator(), false)
+                                                .filter(entity -> entity instanceof Player)
                                                 .forEach(entity -> {
                                                     switch (message.action) {
                                                         case 1: {
-                                                            System.out.println("Sneaking: " + entity.isSneaking());
+                                                            System.out.println("Sneaking: " + entity.isShiftKeyDown());
                                                             System.out.println("Correct Player: " + BitesTheDustHelper.bitesTheDustPlayer.equals(entity));
                                                             System.out.println("Bites The Dust Active: " + BitesTheDustHelper.bitesTheDustActive);
-                                                            if(entity.isSneaking() && BitesTheDustHelper.bitesTheDustPlayer.equals(entity) && BitesTheDustHelper.bitesTheDustActive){
+                                                            if(entity.isShiftKeyDown() && BitesTheDustHelper.bitesTheDustPlayer.equals(entity) && BitesTheDustHelper.bitesTheDustActive){
                                                                 BitesTheDustHelper.rewindBitesTheDust();
                                                             }
                                                             break;

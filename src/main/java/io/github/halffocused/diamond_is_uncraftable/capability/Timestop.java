@@ -2,18 +2,17 @@ package io.github.halffocused.diamond_is_uncraftable.capability;
 
 import io.github.halffocused.diamond_is_uncraftable.DiamondIsUncraftable;
 import io.github.halffocused.diamond_is_uncraftable.network.message.server.SSyncTimestopCapabilityPacket;
-import net.minecraft.entity.Entity;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.nbt.INBT;
-import net.minecraft.nbt.ListNBT;
-import net.minecraft.util.Direction;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.core.Direction;
 import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.CapabilityInject;
 import net.minecraftforge.common.capabilities.CapabilityManager;
+import net.minecraftforge.common.capabilities.CapabilityToken;
 import net.minecraftforge.common.capabilities.ICapabilitySerializable;
-import net.minecraftforge.common.util.Constants;
 import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.fml.network.PacketDistributor;
+import net.minecraftforge.network.PacketDistributor;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -23,9 +22,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import static io.github.halffocused.diamond_is_uncraftable.util.Util.Null;
 
 @SuppressWarnings("unused")
-public class Timestop implements ICapabilitySerializable<INBT> {
-    @CapabilityInject(Timestop.class)
-    public static final Capability<Timestop> TIMESTOP = Null();
+public class Timestop implements ICapabilitySerializable<Tag> {
+    public static final Capability<Timestop> TIMESTOP = CapabilityManager.get(new CapabilityToken<>(){});
+    public static CapStorage<Timestop> STORAGE;
     private Entity entity;
     private double posX;
     private double posY;
@@ -56,26 +55,26 @@ public class Timestop implements ICapabilitySerializable<INBT> {
     }
 
     public static void register() {
-        CapabilityManager.INSTANCE.register(Timestop.class, new Capability.IStorage<Timestop>() {
+        STORAGE = new CapStorage<Timestop>() {
             @Override
-            public INBT writeNBT(Capability<Timestop> capability, Timestop instance, Direction side) {
-                CompoundNBT nbt = new CompoundNBT();
-                nbt.putDouble("posX", instance.getPosX());
-                nbt.putDouble("posY", instance.getPosY());
-                nbt.putDouble("posZ", instance.getPosZ());
+            public Tag writeNBT(Capability<Timestop> capability, Timestop instance, Direction side) {
+                CompoundTag nbt = new CompoundTag();
+                nbt.putDouble("posX", instance.getX());
+                nbt.putDouble("posY", instance.getY());
+                nbt.putDouble("posZ", instance.getZ());
                 nbt.putDouble("motionX", instance.getMotionX());
                 nbt.putDouble("motionY", instance.getMotionY());
                 nbt.putDouble("motionZ", instance.getMotionZ());
                 nbt.putFloat("rotationYaw", instance.getRotationYaw());
                 nbt.putFloat("rotationPitch", instance.getRotationPitch());
-                nbt.putFloat("rotationYawHead", instance.getRotationYawHead());
+                nbt.putFloat("rotationYawHead", instance.getYHeadRot());
                 nbt.putFloat("fallDistance", instance.getFallDistance());
                 nbt.putInt("fuse", instance.getFuse());
                 nbt.putInt("fire", instance.getFire());
                 nbt.putInt("age", instance.getAge());
-                ListNBT listNBT = new ListNBT();
+                ListTag listNBT = new ListTag();
                 instance.getDamage().forEach((source, amount) -> {
-                    CompoundNBT compoundNBT = new CompoundNBT();
+                    CompoundTag compoundNBT = new CompoundTag();
                     compoundNBT.putString("source", source);
                     compoundNBT.putFloat("amount", amount);
                     listNBT.add(compoundNBT);
@@ -85,8 +84,8 @@ public class Timestop implements ICapabilitySerializable<INBT> {
             }
 
             @Override
-            public void readNBT(Capability<Timestop> capability, Timestop instance, Direction side, INBT nbt) {
-                CompoundNBT compoundNBT = (CompoundNBT) nbt;
+            public void readNBT(Capability<Timestop> capability, Timestop instance, Direction side, Tag nbt) {
+                CompoundTag compoundNBT = (CompoundTag) nbt;
                 instance.posX = (compoundNBT.getDouble("posX"));
                 instance.posY = (compoundNBT.getDouble("posY"));
                 instance.posZ = (compoundNBT.getDouble("posZ"));
@@ -100,31 +99,31 @@ public class Timestop implements ICapabilitySerializable<INBT> {
                 instance.fuse = (compoundNBT.getInt("fuse"));
                 instance.fire = (compoundNBT.getInt("fire"));
                 instance.age = (compoundNBT.getInt("age"));
-                compoundNBT.getList("damage", Constants.NBT.TAG_COMPOUND).forEach(compound -> {
-                    if (compound instanceof CompoundNBT && ((CompoundNBT) compound).contains("source") && ((CompoundNBT) compound).contains("amount"))
-                        instance.getDamage().put(((CompoundNBT) compound).getString("source"), ((CompoundNBT) compound).getFloat("amount"));
+                compoundNBT.getList("damage", Tag.TAG_COMPOUND).forEach(compound -> {
+                    if (compound instanceof CompoundTag && ((CompoundTag) compound).contains("source") && ((CompoundTag) compound).contains("amount"))
+                        instance.getDamage().put(((CompoundTag) compound).getString("source"), ((CompoundTag) compound).getFloat("amount"));
                 });
             }
-        }, () -> new Timestop(Null()));
+        };
     }
 
     public Entity getEntity() {
         return entity;
     }
 
-    public double getPosX() {
+    public double getX() {
         return posX;
     }
 
-    public double getPosY() {
+    public double getY() {
         return posY;
     }
 
-    public double getPosZ() {
+    public double getZ() {
         return posZ;
     }
 
-    public void setPosition(double posX, double posY, double posZ) {
+    public void setPos(double posX, double posY, double posZ) {
         this.posX = posX;
         this.posY = posY;
         this.posZ = posZ;
@@ -143,7 +142,7 @@ public class Timestop implements ICapabilitySerializable<INBT> {
         return motionZ;
     }
 
-    public void setMotion(double motionX, double motionY, double motionZ) {
+    public void setDeltaMovement(double motionX, double motionY, double motionZ) {
         this.motionX = motionX;
         this.motionY = motionY;
         this.motionZ = motionZ;
@@ -158,11 +157,11 @@ public class Timestop implements ICapabilitySerializable<INBT> {
         return rotationPitch;
     }
 
-    public float getRotationYawHead() {
+    public float getYHeadRot() {
         return rotationYawHead;
     }
 
-    public void setRotation(float rotationYaw, float rotationPitch, float rotationYawHead) {
+    public void setRot(float rotationYaw, float rotationPitch, float rotationYawHead) {
         this.rotationYaw = rotationYaw;
         this.rotationPitch = rotationPitch;
         this.rotationYawHead = rotationYawHead;
@@ -287,7 +286,7 @@ public class Timestop implements ICapabilitySerializable<INBT> {
 
     public void onDataUpdated() {
         if (entity != null)
-            if (!entity.world.isRemote)
+            if (!entity.level.isClientSide)
                 DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> entity), new SSyncTimestopCapabilityPacket(this));
     }
 
@@ -315,12 +314,12 @@ public class Timestop implements ICapabilitySerializable<INBT> {
     }
 
     @Override
-    public INBT serializeNBT() {
-        return TIMESTOP.getStorage().writeNBT(TIMESTOP, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null);
+    public Tag serializeNBT() {
+        return STORAGE.writeNBT(TIMESTOP, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null);
     }
 
     @Override
-    public void deserializeNBT(INBT nbt) {
-        TIMESTOP.getStorage().readNBT(TIMESTOP, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null, nbt);
+    public void deserializeNBT(Tag nbt) {
+        STORAGE.readNBT(TIMESTOP, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null, nbt);
     }
 }

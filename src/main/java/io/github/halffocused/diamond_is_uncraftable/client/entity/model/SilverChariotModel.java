@@ -3,7 +3,7 @@ package io.github.halffocused.diamond_is_uncraftable.client.entity.model;
 import io.github.halffocused.diamond_is_uncraftable.DiamondIsUncraftable;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.SilverChariotEntity;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.TheWorldEntity;
-import net.minecraft.util.ResourceLocation;
+import net.minecraft.resources.ResourceLocation;
 import software.bernie.geckolib3.core.IAnimatable;
 import software.bernie.geckolib3.core.event.predicate.AnimationEvent;
 import software.bernie.geckolib3.model.AnimatedGeoModel;

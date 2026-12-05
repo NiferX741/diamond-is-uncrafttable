@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "berries=false": { "model": "diamond_is_uncraftable:block/rokakaka_bush_top" },
+    "berries=true": { "model": "diamond_is_uncraftable:block/rokakaka_bush_top_berries" }
+  }
+}

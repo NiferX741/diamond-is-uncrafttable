@@ -1,9 +1,9 @@
 package io.github.halffocused.diamond_is_uncraftable.event.custom;
 
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.attack.AbstractStandAttackEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.HitResult;
 import net.minecraftforge.eventbus.api.Cancelable;
 import net.minecraftforge.eventbus.api.Event;
 
@@ -22,12 +22,12 @@ import javax.annotation.Nullable;
 @Cancelable
 public class StandAttackEvent extends Event {
     private final AbstractStandAttackEntity punch;
-    private final RayTraceResult rayTraceResult;
+    private final HitResult rayTraceResult;
     @Nullable
     private final Entity target;
-    private final RayTraceResult.Type type;
+    private final HitResult.Type type;
 
-    public StandAttackEvent(AbstractStandAttackEntity punch, RayTraceResult rayTraceResult, @Nullable Entity target, RayTraceResult.Type type) {
+    public StandAttackEvent(AbstractStandAttackEntity punch, HitResult rayTraceResult, @Nullable Entity target, HitResult.Type type) {
         this.punch = punch;
         this.rayTraceResult = rayTraceResult;
         this.target = target;
@@ -38,7 +38,7 @@ public class StandAttackEvent extends Event {
         return punch;
     }
 
-    public RayTraceResult getRayTraceResult() {
+    public HitResult getRayTraceResult() {
         return rayTraceResult;
     }
 
@@ -47,7 +47,7 @@ public class StandAttackEvent extends Event {
         return target;
     }
 
-    public RayTraceResult.Type getType() {
+    public HitResult.Type getType() {
         return type;
     }
 
@@ -60,13 +60,13 @@ public class StandAttackEvent extends Event {
      */
     @Cancelable
     public static class EntityHit extends StandAttackEvent {
-        public EntityHit(AbstractStandAttackEntity punch, RayTraceResult rayTraceResult, @Nonnull Entity target) {
-            super(punch, rayTraceResult, target, RayTraceResult.Type.ENTITY);
+        public EntityHit(AbstractStandAttackEntity punch, HitResult rayTraceResult, @Nonnull Entity target) {
+            super(punch, rayTraceResult, target, HitResult.Type.ENTITY);
         }
     }
 
     /**
-     * Fired before an {@link AbstractStandAttackEntity} effects a {@link net.minecraft.block.Block}.
+     * Fired before an {@link AbstractStandAttackEntity} effects a {@link net.minecraft.world.level.block.Block}.
      * This Event is fired from each Stand's punch effect individually in {@link AbstractStandAttackEntity}.
      * This Event is {@link Cancelable}.
      * If this Event is cancelled the block will not be destroyed.
@@ -74,8 +74,8 @@ public class StandAttackEvent extends Event {
      */
     @Cancelable
     public static class BlockHit extends StandAttackEvent {
-        public BlockHit(AbstractStandAttackEntity punch, RayTraceResult rayTraceResult, @Nullable Entity target) {
-            super(punch, rayTraceResult, target, RayTraceResult.Type.BLOCK);
+        public BlockHit(AbstractStandAttackEntity punch, HitResult rayTraceResult, @Nullable Entity target) {
+            super(punch, rayTraceResult, target, HitResult.Type.BLOCK);
         }
     }
 }

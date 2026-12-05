@@ -11,36 +11,30 @@ import io.github.halffocused.diamond_is_uncraftable.particle.ParticleList;
 import io.github.halffocused.diamond_is_uncraftable.proxy.ClientProxy;
 import io.github.halffocused.diamond_is_uncraftable.proxy.IProxy;
 import io.github.halffocused.diamond_is_uncraftable.proxy.ServerProxy;
-import mcp.MethodsReturnNonnullByDefault;
 import net.minecraft.data.DataGenerator;
-import net.minecraft.entity.ai.attributes.GlobalEntityTypeAttributes;
-import net.minecraft.entity.projectile.AbstractArrowEntity;
-import net.minecraft.item.ItemGroup;
-import net.minecraft.item.ItemStack;
-import net.minecraft.loot.conditions.ILootCondition;
-import net.minecraft.util.ResourceLocation;
-import net.minecraft.world.gen.feature.Feature;
-import net.minecraft.world.gen.feature.NoFeatureConfig;
-import net.minecraft.world.gen.feature.structure.Structure;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.capabilities.RegisterCapabilitiesEvent;
 import net.minecraftforge.common.data.GlobalLootModifierProvider;
 import net.minecraftforge.common.loot.GlobalLootModifierSerializer;
 import net.minecraftforge.common.loot.LootTableIdCondition;
 import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.event.RegistryEvent;
+import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.DeferredWorkQueue;
 import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.fml.ModLoadingContext;
-import net.minecraftforge.fml.RegistryObject;
+import net.minecraftforge.registries.RegistryObject;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.minecraftforge.fml.event.lifecycle.GatherDataEvent;
-import net.minecraftforge.fml.event.server.FMLServerStartingEvent;
+import net.minecraftforge.forge.event.lifecycle.GatherDataEvent;
+import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.fml.network.NetworkRegistry;
-import net.minecraftforge.fml.network.simple.SimpleChannel;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.simple.SimpleChannel;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.ObjectHolder;
@@ -65,10 +59,7 @@ public class DiamondIsUncraftable {
             PROTOCOL_VERSION::equals,
             PROTOCOL_VERSION::equals
     );
-    @ObjectHolder(MOD_ID + ":desert_structure")
-    public static Structure<NoFeatureConfig> DESERT_STRUCTURE;
-
-    private static final DeferredRegister<GlobalLootModifierSerializer<?>> GLOBAL_LOOT_MODIFIER = DeferredRegister.create(ForgeRegistries.LOOT_MODIFIER_SERIALIZERS, MOD_ID);
+    private static final DeferredRegister<GlobalLootModifierSerializer<?>> GLOBAL_LOOT_MODIFIER = DeferredRegister.create(ForgeRegistries.Keys.LOOT_MODIFIER_SERIALIZERS, MOD_ID);
 
     private static final RegistryObject<DesertChestModifier.Serializer> DESERT_LOOT = GLOBAL_LOOT_MODIFIER.register("desert_loot", DesertChestModifier.Serializer::new);
 
@@ -79,6 +70,8 @@ public class DiamondIsUncraftable {
         forgeBus.addListener(this::registerCommands); //FMLServerStartingEvent is fired on the Forge bus.
 
         EventInit.registerForgeBus(MinecraftForge.EVENT_BUS);
+        BlockInit.BLOCKS.register(modBus);
+        FeatureInit.FEATURES.register(modBus);
         ItemInit.ITEMS.register(modBus);
         EntityInit.ENTITY_TYPES.register(modBus);
         SoundInit.SOUNDS.register(modBus);
@@ -88,12 +81,33 @@ public class DiamondIsUncraftable {
         DiamondIsUncraftableConfig.register(ModLoadingContext.get());
         GLOBAL_LOOT_MODIFIER.register(FMLJavaModLoadingContext.get().getModEventBus());
         modBus.register(this);
+        modBus.addListener(this::onAttributeCreate);
+        modBus.addListener(this::onCapabilityRegister);
     }
 
-    @SubscribeEvent
-    public void registerFeatures(RegistryEvent.Register<Feature<?>> args) {
-        //DesertStructurePieces.DESERT_STRUCTURE_PIECE = Registry.register(Registry.STRUCTURE_PIECE, STRUCTURE, DesertStructurePieces.Piece::new);
-        //args.getRegistry().register(new DesertStructure(NoFeatureConfig::deserialize).setRegistryName(STRUCTURE));
+    private void onCapabilityRegister(RegisterCapabilitiesEvent event) {
+        event.register(Stand.class);
+        event.register(Timestop.class);
+        event.register(StandEffects.class);
+        event.register(StandChunkEffects.class);
+        event.register(StandPlayerEffects.class);
+        event.register(StandTileEntityEffects.class);
+        event.register(StandPerWorldCapability.class);
+        event.register(CombatCapability.class);
+        event.register(WorldTimestopCapability.class);
+        event.register(BitesTheDustCapability.class);
+    }
+
+    private void onAttributeCreate(EntityAttributeCreationEvent event) {
+        event.put(EntityInit.KILLER_QUEEN.get(), AbstractStandEntity.setCustomAttributes().build());
+        event.put(EntityInit.KILLER_QUEEN_BTD.get(), AbstractStandEntity.setCustomAttributes().build());
+        event.put(EntityInit.SILVER_CHARIOT.get(), AbstractStandEntity.setCustomAttributes().build());
+        event.put(EntityInit.THE_WORLD.get(), AbstractStandEntity.setCustomAttributes().build());
+        event.put(EntityInit.STAR_PLATINUM.get(), AbstractStandEntity.setCustomAttributes().build());
+        event.put(EntityInit.KING_CRIMSON.get(), AbstractStandEntity.setCustomAttributes().build());
+        event.put(EntityInit.PURPLE_HAZE.get(), AbstractStandEntity.setCustomAttributes().build());
+        event.put(EntityInit.WHITESNAKE.get(), AbstractStandEntity.setCustomAttributes().build());
+        event.put(EntityInit.STICKY_FINGERS.get(), AbstractStandEntity.setCustomAttributes().build());
     }
 
     private static class DataProvider extends GlobalLootModifierProvider {
@@ -104,7 +118,7 @@ public class DiamondIsUncraftable {
         @Override
         protected void start() {
             add("dungeon_loot", DESERT_LOOT.get(), new DesertChestModifier(
-                    new ILootCondition[]{LootTableIdCondition.builder(new ResourceLocation("arrow_in_desert_structure")).build()}, ItemInit.STAND_ARROW.get())
+                    new LootItemCondition[]{LootTableIdCondition.builder(new ResourceLocation("arrow_in_desert_structure")).build()}, ItemInit.STAND_ARROW.get())
             );
         }
     }
@@ -121,25 +135,6 @@ public class DiamondIsUncraftable {
         CombatCapability.register();
         WorldTimestopCapability.register();
         BitesTheDustCapability.register();
-
-
-
-
-        DeferredWorkQueue.runLater(() -> { //This is deprecated for no reason at all.
-            /*
-            if (biome.getCategory() != Biome.Category.DESERT) return;
-            biome.addStructure(DESERT_STRUCTURE.withConfiguration(IFeatureConfig.NO_FEATURE_CONFIG));
-            biome.addFeature(GenerationStage.Decoration.UNDERGROUND_STRUCTURES, DESERT_STRUCTURE.withConfiguration(IFeatureConfig.NO_FEATURE_CONFIG).withPlacement(Placement.NOPE.configure(IPlacementConfig.NO_PLACEMENT_CONFIG)));
-            */
-
-            GlobalEntityTypeAttributes.put(EntityInit.KILLER_QUEEN.get(), AbstractStandEntity.setCustomAttributes().create());
-            GlobalEntityTypeAttributes.put(EntityInit.KILLER_QUEEN_BTD.get(), AbstractStandEntity.setCustomAttributes().create());
-            GlobalEntityTypeAttributes.put(EntityInit.SILVER_CHARIOT.get(), AbstractStandEntity.setCustomAttributes().create());
-            GlobalEntityTypeAttributes.put(EntityInit.THE_WORLD.get(), AbstractStandEntity.setCustomAttributes().create());
-            GlobalEntityTypeAttributes.put(EntityInit.KING_CRIMSON.get(), AbstractStandEntity.setCustomAttributes().create());
-        });
-
-
     }
 
     @Mod.EventBusSubscriber(modid = MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD)
@@ -155,16 +150,15 @@ public class DiamondIsUncraftable {
         StandCommand.register(event.getDispatcher());
     }
 
-    @MethodsReturnNonnullByDefault
-    public static class JojoItemGroup extends ItemGroup {
-        public static final ItemGroup INSTANCE = new JojoItemGroup();
+        public static class JojoItemGroup extends CreativeModeTab {
+        public static final CreativeModeTab INSTANCE = new JojoItemGroup();
 
         private JojoItemGroup() {
             super(MOD_ID);
         }
 
         @Override
-        public ItemStack createIcon() {
+        public ItemStack makeIcon() {
             return new ItemStack(ItemInit.STAND_ARROW.get());
         }
 

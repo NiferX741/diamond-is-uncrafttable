@@ -8,18 +8,18 @@ import io.github.halffocused.diamond_is_uncraftable.util.movesets.ChargeAttackFo
 import io.github.halffocused.diamond_is_uncraftable.util.movesets.HoveringMoveHandler;
 import io.github.halffocused.diamond_is_uncraftable.util.movesets.MovementAnimationHolder;
 import io.github.halffocused.diamond_is_uncraftable.util.globalabilities.TimestopHelper;
-import net.minecraft.entity.*;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.potion.EffectInstance;
-import net.minecraft.potion.Effects;
-import net.minecraft.util.SoundCategory;
-import net.minecraft.util.SoundEvent;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.vector.Vector3d;
-import net.minecraft.util.text.StringTextComponent;
-import net.minecraft.util.text.Style;
-import net.minecraft.util.text.TextFormatting;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.ChatFormatting;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.fml.common.Mod;
 
 import java.text.DecimalFormat;
@@ -31,7 +31,7 @@ import java.util.concurrent.ArrayBlockingQueue;
 public class TheWorldEntity extends AbstractStandEntity implements IMomentum, IOverrideChargeAttack, IOnMasterAttacked {
     public static long dayTime = -1, gameTime = -1;
     /**
-     * A list of every {@link TheWorldEntity} in the {@link World}, used to cancel events and unfreeze entities on logout.
+     * A list of every {@link TheWorldEntity} in the {@link Level}, used to cancel events and unfreeze entities on logout.
      */
     private static ArrayBlockingQueue<TheWorldEntity> theWorldList = new ArrayBlockingQueue<>(1000000);
     public int timestopTick;
@@ -40,7 +40,7 @@ public class TheWorldEntity extends AbstractStandEntity implements IMomentum, IO
     boolean timeStopped = false;
     public static final int QUICK_STOP_DURATION = 4 + 2;
     int noTeleportPeriod = 0;
-    private ArrayList<PlayerEntity> timestoppedPlayers = new ArrayList<>();
+    private ArrayList<Player> timestoppedPlayers = new ArrayList<>();
 
     public HoveringMoveHandler getController(){
         return controller;
@@ -48,22 +48,22 @@ public class TheWorldEntity extends AbstractStandEntity implements IMomentum, IO
     
     private ArrayBlockingQueue<BlockPos> brokenBlocks = new ArrayBlockingQueue<>(100000);
 
-    public TheWorldEntity(EntityType<? extends AbstractStandEntity> type, World world) {
-        super(type, world);
+    public TheWorldEntity(EntityType<? extends AbstractStandEntity> type, Level level) {
+        super(type, level);
     }
 
     ChargeAttackFormat chargeAttack = new ChargeAttackFormat("taunt")
             .addChargeNode(11, 3, true);
 
     AttackFramedata punchData = new AttackFramedata(19)
-            .addDamageFrame(7, 3, Vector3d.ZERO, 2.1, 2)
-            .addDamageFrame(9, 4, Vector3d.ZERO, 2.2, 2);
+            .addDamageFrame(7, 3, Vec3.ZERO, 2.1, 2)
+            .addDamageFrame(9, 4, Vec3.ZERO, 2.2, 2);
 
     AttackFramedata tauntTp = new AttackFramedata(1)
             .addMessageFrame(1, 1,null, null);
 
     AttackFramedata barrageData = new AttackFramedata(125)
-                        .generateInterval(10, 125, 2, 2, Vector3d.ZERO, 1.7, 6);
+                        .generateInterval(10, 125, 2, 2, Vec3.ZERO, 1.7, 6);
 
     AttackFramedata timestop = new AttackFramedata(62)
             .addMessageFrame(45, 1, null, null)
@@ -98,13 +98,13 @@ public class TheWorldEntity extends AbstractStandEntity implements IMomentum, IO
 
     public void teleport(){
 
-        if(!world.isRemote){
+        if(!level.isClientSide){
 
             if(!timeStopped && noTeleportPeriod == 0 && spendEnergy(40)) {
-                world.playSound(null, getPosition(), SoundInit.THE_WORLD_TELEPORT.get(), SoundCategory.NEUTRAL, 1, 1);
+                level.playSound(null, blockPosition(), SoundInit.THE_WORLD_TELEPORT.get(), SoundSource.NEUTRAL, 1, 1);
 
                 master.fallDistance = 0;
-                Util.teleportUntilWall(master, master.getLookVec(), 4);
+                Util.teleportUntilWall(master, master.getLookAngle(), 4);
                 Stand.getLazyOptional(master).ifPresent(stand -> {
                     stand.setInstantTimeStopFrame(QUICK_STOP_DURATION);
                 });
@@ -125,7 +125,7 @@ public class TheWorldEntity extends AbstractStandEntity implements IMomentum, IO
     public void playSpawnSound() {
         Stand.getLazyOptional(getMaster()).ifPresent(props -> {
             if (!props.getAbility())
-                world.playSound(null, getMaster().getPosition(), SoundInit.THE_WORLD_SUMMON.get(), SoundCategory.NEUTRAL, 2, 1);
+                level.playSound(null, getMaster().blockPosition(), SoundInit.THE_WORLD_SUMMON.get(), SoundSource.NEUTRAL, 2, 1);
         });
     }
 
@@ -136,7 +136,7 @@ public class TheWorldEntity extends AbstractStandEntity implements IMomentum, IO
     @Override
     public void tick() {
         super.tick();
-        if (getMaster() != null && !world.isRemote()) {
+        if (getMaster() != null && !level.isClientSide()) {
 
             noTeleportPeriod = Math.max(0, noTeleportPeriod - 1);
 
@@ -147,10 +147,10 @@ public class TheWorldEntity extends AbstractStandEntity implements IMomentum, IO
                     if (controller.getActiveMove().getId() == 2 && controller.getActiveMove().getFramedata().getTicker() > 10) {
 
                         if(props2.getMomentum() == 0){
-                            Style warningStyle = Style.EMPTY.setFormatting(TextFormatting.RED);
-                            StringTextComponent warning = new StringTextComponent("The World needs momentum to perform it's barrage!");
+                            Style warningStyle = Style.EMPTY.applyFormat(ChatFormatting.RED);
+                            TextComponent warning = new TextComponent("The Level needs momentum to perform it's barrage!");
                             warning.setStyle(warningStyle);
-                            master.sendStatusMessage(warning, false);
+                            master.displayClientMessage(warning, false);
                         }
 
                         props2.setMomentum(Math.max(0, props2.getMomentum() - 1));
@@ -184,7 +184,7 @@ public class TheWorldEntity extends AbstractStandEntity implements IMomentum, IO
     public double addMomentumAmount() {
 
         if(controller.isMoveActive()){
-            if(controller.getActiveMove().getId() == 2 || TimestopHelper.isTimeStopped(world, master.getPosition())){
+            if(controller.getActiveMove().getId() == 2 || TimestopHelper.isTimeStopped(level, master.blockPosition())){
                 return 0;
             }
         }
@@ -217,8 +217,8 @@ public class TheWorldEntity extends AbstractStandEntity implements IMomentum, IO
     @Override
     public void messageFrame(int message1, Object message2, Object message3) {
         if(message1 == 1){
-            if(!world.isRemote()) {
-                world.playSound(null, getPosition(), SoundInit.THE_WORLD_TIME_STOP.get(), SoundCategory.NEUTRAL, 1, 1);
+            if(!level.isClientSide()) {
+                level.playSound(null, blockPosition(), SoundInit.THE_WORLD_TIME_STOP.get(), SoundSource.NEUTRAL, 1, 1);
                 timeStopped = true;
             }
         }
@@ -226,17 +226,17 @@ public class TheWorldEntity extends AbstractStandEntity implements IMomentum, IO
 
     private void sendToTauntPosition(LivingEntity entityIn, float tauntChargeTicks){
         double tauntDistance = getTauntDistance((int) tauntChargeTicks);
-        Vector3d modifiedPositionVec = new Vector3d(master.getPosX(), entityIn.getPosY(), master.getPosZ());
-        Vector3d vec = entityIn.getPositionVec().subtract(modifiedPositionVec).normalize();
+        Vec3 modifiedPositionVec = new Vec3(master.getX(), entityIn.getY(), master.getZ());
+        Vec3 vec = entityIn.position().subtract(modifiedPositionVec).normalize();
         Util.teleportUntilWall(entityIn, vec, tauntDistance);
 
-        entityIn.addPotionEffect(new EffectInstance(Effects.BLINDNESS, 5, 1));
-        entityIn.addPotionEffect(new EffectInstance(Effects.SLOWNESS, 5, 1));
+        entityIn.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 5, 1));
+        entityIn.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 5, 1));
 
-        if(entityIn instanceof PlayerEntity){
-            Util.applyUnactionableTicks(((PlayerEntity) entityIn), 20);
+        if(entityIn instanceof Player){
+            Util.applyUnactionableTicks(((Player) entityIn), 20);
 
-            Stand.getLazyOptional(((PlayerEntity) entityIn)).ifPresent(effect -> {
+            Stand.getLazyOptional(((Player) entityIn)).ifPresent(effect -> {
                 effect.setInstantTimeStopFrame(QUICK_STOP_DURATION);
             });
         }
@@ -244,26 +244,26 @@ public class TheWorldEntity extends AbstractStandEntity implements IMomentum, IO
 
     @Override
     public void chargeAttackRelease(int ticksCharged) {
-        if(!TimestopHelper.isTimeStopped(world, master.getPosition())) {
+        if(!TimestopHelper.isTimeStopped(level, master.blockPosition())) {
 
-            world.playSound(null, getPosition(), SoundInit.THE_WORLD_TELEPORT.get(), SoundCategory.NEUTRAL, 1, 1);
+            level.playSound(null, blockPosition(), SoundInit.THE_WORLD_TELEPORT.get(), SoundSource.NEUTRAL, 1, 1);
             if (getTauntDistance(ticksCharged) > 0) {
 
                 Stand.getLazyOptional(master).ifPresent(effect -> {
                     effect.setInstantTimeStopFrame(QUICK_STOP_DURATION);
                 });
 
-                getServer().getWorld(world.getDimensionKey()).getEntities()
+                java.util.stream.StreamSupport.stream(getServer().getLevel(level.dimension()).getAllEntities().spliterator(), false)
                         .filter(entity -> !entity.equals(master) && !entity.equals(this))
                         .filter(entity -> entity instanceof LivingEntity)
-                        .filter(entity -> entity.getDistance(master) <= 7)
+                        .filter(entity -> entity.distanceTo(master) <= 7)
                         .forEach(entity -> sendToTauntPosition((LivingEntity) entity, ticksCharged));
             }
         }
     }
 
     @Override
-    public StringTextComponent generateHudText(int ticksCharged) {
+    public TextComponent generateHudText(int ticksCharged) {
 
         double tauntDistance = getTauntDistance(ticksCharged);
 
@@ -271,11 +271,11 @@ public class TheWorldEntity extends AbstractStandEntity implements IMomentum, IO
             controller.forceChargeAttackRelease();
         }
 
-        Style distanceStyle = Style.EMPTY.setFormatting(TextFormatting.GRAY).setBold(true);
+        Style distanceStyle = Style.EMPTY.applyFormat(ChatFormatting.GRAY).withBold(true);
 
         DecimalFormat format = new DecimalFormat("0.0");
 
-        StringTextComponent returnValue = ticksCharged < 15 ? new StringTextComponent("Charging...") : new StringTextComponent(format.format(tauntDistance) + " Blocks");
+        TextComponent returnValue = ticksCharged < 15 ? new TextComponent("Charging...") : new TextComponent(format.format(tauntDistance) + " Blocks");
         returnValue.setStyle(distanceStyle);
 
         return returnValue;

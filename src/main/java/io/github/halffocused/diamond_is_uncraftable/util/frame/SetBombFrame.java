@@ -5,14 +5,14 @@ import io.github.halffocused.diamond_is_uncraftable.entity.stand.AbstractStandEn
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.KillerQueenEntity;
 import io.github.halffocused.diamond_is_uncraftable.util.Util;
 import io.github.halffocused.diamond_is_uncraftable.util.movesets.Move;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.boss.dragon.EnderDragonEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.Level;
 
 import java.util.List;
 
@@ -32,26 +32,26 @@ public class SetBombFrame extends AbstractFrame{
     @Override
     public void doThing(AbstractStandEntity standEntity, Move assignedMove) {
         if(standEntity.getServer() == null) {return;}
-        World world = standEntity.getServer().getWorld(standEntity.world.getDimensionKey());
-        if(world == null || standEntity.getServer().getWorld(standEntity.world.getDimensionKey()) == null) {return;}
+        Level world = standEntity.getServer().getLevel(standEntity.level.dimension());
+        if(world == null || standEntity.getServer().getLevel(standEntity.level.dimension()) == null) {return;}
 
-        AxisAlignedBB hitbox = Util.getAttackHitbox(standEntity, getHitboxRange(), 0.5);
+        AABB hitbox = Util.getAttackHitbox(standEntity, getHitboxRange(), 0.5);
 
-        List<Entity> listOfEntities = world.getEntitiesWithinAABBExcludingEntity(standEntity, hitbox);
+        List<Entity> listOfEntities = world.getEntities(standEntity, hitbox);
 
         boolean blockedFlag = false;
         
         for(Entity entity : listOfEntities){
-            if(entity instanceof LivingEntity && !(entity instanceof AbstractStandEntity) && !(entity instanceof EnderDragonEntity)){
+            if(entity instanceof LivingEntity && !(entity instanceof AbstractStandEntity) && !(entity instanceof EnderDragon)){
                 if(entity != standEntity.getMaster() && standEntity instanceof KillerQueenEntity){ //There should be no way this frame gets called without the stand being Killer Queen, but I would find a way
                     LivingEntity bombTarget = (LivingEntity) entity;
-                    if (entity instanceof PlayerEntity) {
-                        if (bombTarget.isActiveItemStackBlocking()) {
-                            entity.getHeldEquipment().forEach(itemStack -> {
+                    if (entity instanceof Player) {
+                        if (bombTarget.isBlocking()) {
+                            entity.getHandSlots().forEach(itemStack -> {
                                 if (itemStack.getItem().equals(Items.SHIELD)) {
-                                    itemStack.damageItem(50, ((PlayerEntity) entity), (playerEntity) -> {
-                                        playerEntity.sendBreakAnimation(Hand.MAIN_HAND);
-                                        playerEntity.sendBreakAnimation(Hand.OFF_HAND);
+                                    itemStack.hurtAndBreak(50, ((Player) entity), (playerEntity) -> {
+                                        playerEntity.broadcastBreakEvent(InteractionHand.MAIN_HAND);
+                                        playerEntity.broadcastBreakEvent(InteractionHand.OFF_HAND);
                                     });
                                 }
                             });
@@ -59,7 +59,7 @@ public class SetBombFrame extends AbstractFrame{
                         }
                     }
 
-                    Util.spawnParticle(standEntity, 14, entity.getPosX(), entity.getPosY() + 1, entity.getPosZ(), 1, 1, 1, 20);
+                    Util.spawnParticle(standEntity, 14, entity.getX(), entity.getY() + 1, entity.getZ(), 1, 1, 1, 20);
 
                     ((KillerQueenEntity) standEntity).removeFirstBombFromAll();
 
@@ -68,11 +68,11 @@ public class SetBombFrame extends AbstractFrame{
 
                     if(bombTarget.getHealth() / bombTarget.getMaxHealth() <= 0.15 || bombTarget.getHealth() <= 3){
                         ((KillerQueenEntity) standEntity).bombEntity = bombTarget;
-                        stand.setBombEntityId(bombTarget.getEntityId());
+                        stand.setBombEntityId(bombTarget.getId());
                         standEntity.getController().setMoveActive(8);
                     }else{
                         ((KillerQueenEntity) standEntity).bombEntity = bombTarget;
-                        stand.setBombEntityId(bombTarget.getEntityId());
+                        stand.setBombEntityId(bombTarget.getId());
                     }
                 }
             }

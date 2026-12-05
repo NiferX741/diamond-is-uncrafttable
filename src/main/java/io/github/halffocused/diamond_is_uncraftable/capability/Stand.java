@@ -4,27 +4,26 @@ import io.github.halffocused.diamond_is_uncraftable.DiamondIsUncraftable;
 import io.github.halffocused.diamond_is_uncraftable.config.DiamondIsUncraftableConfig;
 import io.github.halffocused.diamond_is_uncraftable.network.message.server.SSyncStandCapabilityPacket;
 import io.github.halffocused.diamond_is_uncraftable.util.Util;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.ServerPlayerEntity;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.nbt.INBT;
-import net.minecraft.nbt.ListNBT;
-import net.minecraft.util.Direction;
-import net.minecraft.util.RegistryKey;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.DimensionType;
-import net.minecraft.world.World;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.CapabilityInject;
 import net.minecraftforge.common.capabilities.CapabilityManager;
+import net.minecraftforge.common.capabilities.CapabilityToken;
 import net.minecraftforge.common.capabilities.ICapabilitySerializable;
-import net.minecraftforge.common.util.Constants;
 import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.fml.network.PacketDistributor;
+import net.minecraftforge.network.PacketDistributor;
 import org.apache.commons.lang3.ArrayUtils;
 
 import javax.annotation.Nonnull;
@@ -38,17 +37,18 @@ import static io.github.halffocused.diamond_is_uncraftable.util.Util.StandID.*;
 /**
  * The {@link Capability} used for storing the player's Stand ability.
  */
-public class Stand implements ICapabilitySerializable<INBT> {
-    @CapabilityInject(Stand.class)
-    public static final Capability<Stand> STAND = Null(); //Null method suppresses warnings
-    private final PlayerEntity player;
+public class Stand implements ICapabilitySerializable<Tag> {
+    public static final Capability<Stand> STAND = CapabilityManager.get(new CapabilityToken<>(){});
+    public static CapStorage<Stand> STORAGE; //Null method suppresses warnings
+    private final Player player;
     private int standID;
     /**
-     * The {@link Entity#getEntityId()} of the player's Stand, can be used in conjunction with a {@link net.minecraft.world.World} to get the entity.
+     * The {@link Entity#getId()} of the player's Stand, can be used in conjunction with a {@link net.minecraft.world.level.Level} to get the entity.
      */
     private int standEntityID;
     private int standAct;
     private boolean standOn;
+    private boolean requiem;
     private double cooldown;
     private double timeLeft = 1000;
     private String diavolo = "";
@@ -98,27 +98,28 @@ public class Stand implements ICapabilitySerializable<INBT> {
     private Map<ChunkPos, Map<BlockPos, BlockState>> crazyDiamondBlocks = new ConcurrentHashMap<>();
     private LazyOptional<Stand> holder = LazyOptional.of(() -> new Stand(getPlayer()));
 
-    public Stand(@Nonnull PlayerEntity player) {
+    public Stand(@Nonnull Player player) {
         this.player = player;
     }
 
-    public static Stand getCapabilityFromPlayer(PlayerEntity player) {
+    public static Stand getCapabilityFromPlayer(Player player) {
         return player.getCapability(STAND).orElse(new Stand(player));
     }
 
-    public static LazyOptional<Stand> getLazyOptional(PlayerEntity player) {
+    public static LazyOptional<Stand> getLazyOptional(Player player) {
         return player.getCapability(STAND);
     }
 
     public static void register() {
-        CapabilityManager.INSTANCE.register(Stand.class, new Capability.IStorage<Stand>() {
+        STORAGE = new CapStorage<Stand>() {
             @Nonnull
             @Override
-            public INBT writeNBT(Capability<Stand> capability, Stand instance, Direction side) {
-                CompoundNBT nbt = new CompoundNBT();
+            public Tag writeNBT(Capability<Stand> capability, Stand instance, Direction side) {
+                CompoundTag nbt = new CompoundTag();
                 nbt.putInt("standID", instance.getStandID());
                 nbt.putInt("standAct", instance.getAct());
                 nbt.putBoolean("standOn", instance.getStandOn());
+                nbt.putBoolean("requiem", instance.isRequiem());
                 nbt.putDouble("cooldown", instance.getCooldown());
                 nbt.putDouble("timeLeft", instance.getTimeLeft());
                 nbt.putBoolean("ability", instance.getAbility());
@@ -159,26 +160,26 @@ public class Stand implements ICapabilitySerializable<INBT> {
                 nbt.putInt("standUnsummonedTime", instance.getStandUnsummonedTime());
                 nbt.putInt("bombEntity", instance.getBombEntityId());
                 nbt.putBoolean("queueBombRemoval", instance.getQueueBombRemoval());
-                ListNBT affectedChunkList = new ListNBT();
+                ListTag affectedChunkList = new ListTag();
                 instance.getAffectedChunkList().forEach(pos -> {
-                    CompoundNBT compoundNBT = new CompoundNBT();
+                    CompoundTag compoundNBT = new CompoundTag();
                     compoundNBT.putInt("chunkX", pos.x);
                     compoundNBT.putInt("chunkZ", pos.z);
                     affectedChunkList.add(compoundNBT);
                 });
                 nbt.put("affectedChunkList", affectedChunkList);
-                ListNBT crazyDiamondBlocks = new ListNBT();
+                ListTag crazyDiamondBlocks = new ListTag();
                 instance.crazyDiamondBlocks.forEach((pos, list) -> {
-                    CompoundNBT compoundNBT = new CompoundNBT();
+                    CompoundTag compoundNBT = new CompoundTag();
                     compoundNBT.putInt("chunkPosX", pos.x);
                     compoundNBT.putInt("chunkPosZ", pos.z);
-                    ListNBT listNBT = new ListNBT();
+                    ListTag listNBT = new ListTag();
                     list.forEach((blockPos, blockState) -> {
-                        CompoundNBT compound = new CompoundNBT();
+                        CompoundTag compound = new CompoundTag();
                         compound.putDouble("blockPosX", blockPos.getX());
                         compound.putDouble("blockPosY", blockPos.getY());
                         compound.putDouble("blockPosZ", blockPos.getZ());
-                        compound.putInt("blockState", Block.getStateId(blockState));
+                        compound.putInt("blockState", Block.getId(blockState));
                         listNBT.add(compound);
                     });
                     compoundNBT.put("blockPosList", listNBT);
@@ -189,11 +190,12 @@ public class Stand implements ICapabilitySerializable<INBT> {
             }
 
             @Override
-            public void readNBT(Capability<Stand> capability, Stand instance, Direction side, INBT nbt) {
-                CompoundNBT compoundNBT = (CompoundNBT) nbt;
+            public void readNBT(Capability<Stand> capability, Stand instance, Direction side, Tag nbt) {
+                CompoundTag compoundNBT = (CompoundTag) nbt;
                 instance.standID = compoundNBT.getInt("standID");
                 instance.standAct = compoundNBT.getInt("standAct");
                 instance.standOn = compoundNBT.getBoolean("standOn");
+                instance.requiem = compoundNBT.getBoolean("requiem");
                 instance.cooldown = compoundNBT.getDouble("cooldown");
                 instance.timeLeft = compoundNBT.getDouble("timeLeft");
                 instance.ability = compoundNBT.getBoolean("ability");
@@ -233,22 +235,22 @@ public class Stand implements ICapabilitySerializable<INBT> {
                 instance.bombEntityId = compoundNBT.getInt("bombEntity");
                 instance.queueBombRemoval = compoundNBT.getBoolean("queueBombRemoval");
 
-                compoundNBT.getList("affectedChunkList", Constants.NBT.TAG_COMPOUND).forEach(inbt -> {
-                    if (inbt instanceof CompoundNBT && ((CompoundNBT) inbt).contains("chunkX"))
-                        instance.affectedChunkList.add(new ChunkPos(((CompoundNBT) inbt).getInt("chunkX"), ((CompoundNBT) inbt).getInt("chunkZ")));
+                compoundNBT.getList("affectedChunkList", Tag.TAG_COMPOUND).forEach(inbt -> {
+                    if (inbt instanceof CompoundTag && ((CompoundTag) inbt).contains("chunkX"))
+                        instance.affectedChunkList.add(new ChunkPos(((CompoundTag) inbt).getInt("chunkX"), ((CompoundTag) inbt).getInt("chunkZ")));
                 });
-                compoundNBT.getList("crazyDiamondBlocks", Constants.NBT.TAG_COMPOUND).forEach(compound -> {
-                    if (compound instanceof CompoundNBT && ((CompoundNBT) compound).contains("chunkPosX")) {
+                compoundNBT.getList("crazyDiamondBlocks", Tag.TAG_COMPOUND).forEach(compound -> {
+                    if (compound instanceof CompoundTag && ((CompoundTag) compound).contains("chunkPosX")) {
                         Map<BlockPos, BlockState> map = new ConcurrentHashMap<>();
-                        ((CompoundNBT) compound).getList("blockPosList", Constants.NBT.TAG_COMPOUND).forEach(inbt -> {
-                            if (inbt instanceof CompoundNBT && ((CompoundNBT) inbt).contains("blockPosX"))
-                                map.put(new BlockPos(((CompoundNBT) compound).getDouble("blockPosX"), ((CompoundNBT) compound).getDouble("blockPosY"), ((CompoundNBT) compound).getDouble("blockPosZ")), Block.getStateById(compoundNBT.getInt("blockState")));
+                        ((CompoundTag) compound).getList("blockPosList", Tag.TAG_COMPOUND).forEach(inbt -> {
+                            if (inbt instanceof CompoundTag && ((CompoundTag) inbt).contains("blockPosX"))
+                                map.put(new BlockPos(((CompoundTag) compound).getDouble("blockPosX"), ((CompoundTag) compound).getDouble("blockPosY"), ((CompoundTag) compound).getDouble("blockPosZ")), Block.stateById(compoundNBT.getInt("blockState")));
                         });
-                        instance.crazyDiamondBlocks.put(new ChunkPos(((CompoundNBT) compound).getInt("chunkPosX"), ((CompoundNBT) compound).getInt("chunkPosX")), map);
+                        instance.crazyDiamondBlocks.put(new ChunkPos(((CompoundTag) compound).getInt("chunkPosX"), ((CompoundTag) compound).getInt("chunkPosX")), map);
                     }
                 });
             }
-        }, () -> new Stand(Null()));
+        };
     }
 
     public Map<ChunkPos, Map<BlockPos, BlockState>> getCrazyDiamondBlocks() {
@@ -265,7 +267,7 @@ public class Stand implements ICapabilitySerializable<INBT> {
         onDataUpdated();
     }
 
-    public PlayerEntity getPlayer() {
+    public Player getPlayer() {
         return player;
     }
 
@@ -273,10 +275,23 @@ public class Stand implements ICapabilitySerializable<INBT> {
         return standID;
     }
 
+    public boolean isRequiem() {
+        return requiem;
+    }
+
+    /** The Requiem Arrow. The stand hits harder and recovers energy faster. */
+    public void awakenRequiem() {
+        this.requiem = true;
+        this.maxStandEnergy += 50.0D;
+        this.currentStandEnergy = this.maxStandEnergy;
+        this.energyRegenerationRate *= 2.0D;
+        onDataUpdated();
+    }
+
     public void setStandID(int value) {
 
         if(value != 0){
-            Util.giveAdvancement((ServerPlayerEntity) player, "obtainstand");
+            Util.giveAdvancement((ServerPlayer) player, "obtainstand");
         }
 
         this.standID = value;
@@ -686,6 +701,7 @@ public class Stand implements ICapabilitySerializable<INBT> {
         standID = stand.getStandID();
         standAct = stand.getAct();
         standOn = stand.getStandOn();
+        requiem = stand.isRequiem();
         cooldown = stand.getCooldown();
         timeLeft = stand.getTimeLeft();
         transformed = stand.getTransformed();
@@ -729,11 +745,11 @@ public class Stand implements ICapabilitySerializable<INBT> {
         List<int[]> standAssignments = Collections.singletonList(STANDS);
 
         if(player.getServer() != null){
-            RegistryKey<World> world = Objects.requireNonNull(player.getServer().getWorld(player.world.getDimensionKey())).getDimensionKey();
+            ResourceKey<Level> world = Objects.requireNonNull(player.getServer().getLevel(player.level.dimension())).dimension();
 
             if(DiamondIsUncraftableConfig.COMMON.uniqueStandMode.get() && !evolution) {
-                Objects.requireNonNull(player.getServer()).getWorld(world);
-                StandPerWorldCapability.getLazyOptional(player.world).ifPresent(uniqueStandHandler -> {
+                Objects.requireNonNull(player.getServer()).getLevel(world);
+                StandPerWorldCapability.getLazyOptional(player.level).ifPresent(uniqueStandHandler -> {
                     if (uniqueStandHandler.getTakenStandIDs().contains(ArrayUtils.indexOf(STANDS, getStandID()))) {
                         if (!isStandThatEvolves(getStandID())) {
                             uniqueStandHandler.removeTakenStandId(ArrayUtils.indexOf(STANDS, getStandID()));
@@ -756,6 +772,7 @@ public class Stand implements ICapabilitySerializable<INBT> {
         }
 
         standOn = false;
+        requiem = false;
         standAct = 0;
         standID = 0;
         cooldown = 0;
@@ -801,8 +818,8 @@ public class Stand implements ICapabilitySerializable<INBT> {
      * Called to update the {@link Capability} to the client.
      */
     public void onDataUpdated() {
-        if (!player.world.isRemote)
-            DiamondIsUncraftable.INSTANCE.send(PacketDistributor.PLAYER.with(() -> (ServerPlayerEntity) player), new SSyncStandCapabilityPacket(this));
+        if (!player.level.isClientSide)
+            DiamondIsUncraftable.INSTANCE.send(PacketDistributor.PLAYER.with(() -> (ServerPlayer) player), new SSyncStandCapabilityPacket(this));
     }
 
     @Nonnull
@@ -812,12 +829,12 @@ public class Stand implements ICapabilitySerializable<INBT> {
     }
 
     @Override
-    public INBT serializeNBT() {
-        return Stand.STAND.getStorage().writeNBT(STAND, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null);
+    public Tag serializeNBT() {
+        return STORAGE.writeNBT(STAND, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null);
     }
 
     @Override
-    public void deserializeNBT(INBT nbt) {
-        Stand.STAND.getStorage().readNBT(STAND, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null, nbt);
+    public void deserializeNBT(Tag nbt) {
+        STORAGE.readNBT(STAND, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null, nbt);
     }
 }

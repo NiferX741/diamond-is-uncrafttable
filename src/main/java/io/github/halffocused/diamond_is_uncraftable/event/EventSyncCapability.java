@@ -9,13 +9,13 @@ import io.github.halffocused.diamond_is_uncraftable.entity.stand.*;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.attack.SheerHeartAttackEntity;
 import io.github.halffocused.diamond_is_uncraftable.network.message.server.SSyncStandCapabilityPacket;
 import io.github.halffocused.diamond_is_uncraftable.util.globalabilities.TimestopHelper;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.ServerPlayerEntity;
-import net.minecraft.world.DimensionType;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.network.PacketDistributor;
+import net.minecraftforge.network.PacketDistributor;
 
 import java.util.*;
 
@@ -27,16 +27,16 @@ public class EventSyncCapability {
     public static void saveStand(PlayerEvent.Clone event) {
         if (!event.isWasDeath() || DiamondIsUncraftableConfig.COMMON.saveStandOnDeath.get()) {
             Stand.getLazyOptional(event.getOriginal()).ifPresent(originalProps -> {
-                ServerPlayerEntity player = (ServerPlayerEntity) event.getPlayer();
+                ServerPlayer player = (ServerPlayer) event.getPlayer();
                 Stand.getLazyOptional(player).ifPresent(newProps -> newProps.clone(originalProps));
             });
         }
 
         if(event.isWasDeath() && !DiamondIsUncraftableConfig.COMMON.saveStandOnDeath.get()){
             if(DiamondIsUncraftableConfig.COMMON.uniqueStandMode.get()){
-                Objects.requireNonNull(event.getPlayer().world.getServer()).getWorld(event.getPlayer().getEntityWorld().getDimensionKey());
-                StandPerWorldCapability.getLazyOptional(event.getPlayer().getEntityWorld()).ifPresent(uniqueStandHandler -> {
-                    ServerPlayerEntity player = (ServerPlayerEntity) event.getPlayer();
+                Objects.requireNonNull(event.getPlayer().level.getServer()).getLevel(event.getPlayer().getCommandSenderWorld().dimension());
+                StandPerWorldCapability.getLazyOptional(event.getPlayer().getCommandSenderWorld()).ifPresent(uniqueStandHandler -> {
+                    ServerPlayer player = (ServerPlayer) event.getPlayer();
                     Stand stand = Stand.getCapabilityFromPlayer(player);
                     List standAssignments = Collections.singletonList(STANDS);
                     if(uniqueStandHandler.getTakenStandIDs().contains(standAssignments.indexOf(stand.getStandID()))){
@@ -49,28 +49,28 @@ public class EventSyncCapability {
 
     @SubscribeEvent
     public static void playerRespawn(PlayerEvent.PlayerRespawnEvent event) {
-        ServerPlayerEntity player = (ServerPlayerEntity) event.getPlayer();
+        ServerPlayer player = (ServerPlayer) event.getPlayer();
         Stand.getLazyOptional(player).ifPresent(props -> DiamondIsUncraftable.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), new SSyncStandCapabilityPacket(props)));
     }
 
     @SubscribeEvent
     public static void playerChangeDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        ServerPlayerEntity player = (ServerPlayerEntity) event.getPlayer();
+        ServerPlayer player = (ServerPlayer) event.getPlayer();
         Stand.getLazyOptional(player).ifPresent(props -> DiamondIsUncraftable.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), new SSyncStandCapabilityPacket(props)));
     }
 
     @SubscribeEvent
     public static void playerJoinWorld(PlayerEvent.PlayerLoggedInEvent event) {
-        ServerPlayerEntity player = (ServerPlayerEntity) event.getPlayer();
+        ServerPlayer player = (ServerPlayer) event.getPlayer();
         Stand.getLazyOptional(player).ifPresent(props -> DiamondIsUncraftable.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), new SSyncStandCapabilityPacket(props)));
     }
 
     @SubscribeEvent
     public static void playerLogOut(PlayerEvent.PlayerLoggedOutEvent event) {
-        ServerPlayerEntity player = (ServerPlayerEntity) event.getPlayer();
+        ServerPlayer player = (ServerPlayer) event.getPlayer();
         player.setInvulnerable(false);
         Stand.getLazyOptional(player).ifPresent(props -> { //It's a lot of code to run on logout, but some horrible bugs occur without it.
-            if (!player.world.isRemote) {
+            if (!player.level.isClientSide) {
 
                 //This is completely safe to call on players who cannot stop time. All it does is remove any timestopped chunks matching the player's UUID.
                 TimestopHelper.endTimeStop(player);
@@ -79,12 +79,12 @@ public class EventSyncCapability {
                 props.setExperiencingTimeStop(false);
                 props.setExperiencingTimeSkip(false);
 
-                player.getServerWorld().getEntities()
+                java.util.stream.StreamSupport.stream(player.getLevel().getAllEntities().spliterator(), false)
                         .filter(entity -> entity instanceof SheerHeartAttackEntity)
                         .filter(entity -> ((SheerHeartAttackEntity) entity).standMaster.equals(player))
-                        .forEach(Entity::remove);
+                        .forEach(Entity::discard);
 
-                player.getServerWorld().getEntities()
+                java.util.stream.StreamSupport.stream(player.getLevel().getAllEntities().spliterator(), false)
                         .filter(entity -> entity instanceof AbstractStandEntity)
                         .filter(entity -> ((AbstractStandEntity) entity).getMaster().equals(player))
                         .forEach(entity -> {
@@ -93,7 +93,7 @@ public class EventSyncCapability {
                                     ((KingCrimsonEntity) entity).endTimeSkip();
                                 }
                             }
-                            entity.remove();
+                            entity.discard();
                         });
 
                 /*

@@ -1,17 +1,16 @@
 package io.github.halffocused.diamond_is_uncraftable.capability;
 
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.nbt.INBT;
-import net.minecraft.nbt.ListNBT;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.Direction;
-import net.minecraft.util.NonNullList;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.core.Direction;
+import net.minecraft.core.NonNullList;
 import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.CapabilityInject;
 import net.minecraftforge.common.capabilities.CapabilityManager;
+import net.minecraftforge.common.capabilities.CapabilityToken;
 import net.minecraftforge.common.capabilities.ICapabilitySerializable;
-import net.minecraftforge.common.util.Constants;
 import net.minecraftforge.common.util.LazyOptional;
 
 import javax.annotation.Nonnull;
@@ -19,11 +18,11 @@ import javax.annotation.Nullable;
 
 import static io.github.halffocused.diamond_is_uncraftable.util.Util.Null;
 
-public class StandTileEntityEffects implements ICapabilitySerializable<INBT> {
-    @CapabilityInject(StandTileEntityEffects.class)
-    public static Capability<StandTileEntityEffects> STAND_TILE_ENTITY_EFFECTS = Null();
-    private final TileEntity tileEntity;
-    private LazyOptional<StandTileEntityEffects> holder = LazyOptional.of(() -> new StandTileEntityEffects(getTileEntity()));
+public class StandTileEntityEffects implements ICapabilitySerializable<Tag> {
+    public static final Capability<StandTileEntityEffects> STAND_TILE_ENTITY_EFFECTS = CapabilityManager.get(new CapabilityToken<>(){});
+    public static CapStorage<StandTileEntityEffects> STORAGE;
+    private final BlockEntity tileEntity;
+    private LazyOptional<StandTileEntityEffects> holder = LazyOptional.of(() -> new StandTileEntityEffects(getBlockEntity()));
     private NonNullList<ItemStack> chestInventory = NonNullList.withSize(27, ItemStack.EMPTY);
     private NonNullList<ItemStack> furnaceInventory = NonNullList.withSize(3, ItemStack.EMPTY);
     private NonNullList<ItemStack> brewingInventory = NonNullList.withSize(5, ItemStack.EMPTY);
@@ -32,79 +31,79 @@ public class StandTileEntityEffects implements ICapabilitySerializable<INBT> {
     private NonNullList<ItemStack> hopperInventory = NonNullList.withSize(5, ItemStack.EMPTY);
     private NonNullList<ItemStack> shulkerBoxInventory = NonNullList.withSize(27, ItemStack.EMPTY);
 
-    public StandTileEntityEffects(TileEntity tileEntity) {
+    public StandTileEntityEffects(BlockEntity tileEntity) {
         this.tileEntity = tileEntity;
     }
 
-    public static LazyOptional<StandTileEntityEffects> getLazyOptional(TileEntity tileEntity) {
+    public static LazyOptional<StandTileEntityEffects> getLazyOptional(BlockEntity tileEntity) {
         return tileEntity.getCapability(STAND_TILE_ENTITY_EFFECTS);
     }
 
     public static void register() {
-        CapabilityManager.INSTANCE.register(StandTileEntityEffects.class, new Capability.IStorage<StandTileEntityEffects>() {
+        STORAGE = new CapStorage<StandTileEntityEffects>() {
             @Override
-            public INBT writeNBT(Capability<StandTileEntityEffects> capability, StandTileEntityEffects instance, Direction side) {
-                CompoundNBT compoundNBT = new CompoundNBT();
-                ListNBT chestInventory = new ListNBT();
+            public Tag writeNBT(Capability<StandTileEntityEffects> capability, StandTileEntityEffects instance, Direction side) {
+                CompoundTag compoundNBT = new CompoundTag();
+                ListTag chestInventory = new ListTag();
                 for (int i = 0; i < instance.chestInventory.size(); i++)
                     if (!instance.chestInventory.get(i).isEmpty()) {
-                        CompoundNBT compoundnbt = new CompoundNBT();
+                        CompoundTag compoundnbt = new CompoundTag();
                         compoundnbt.putByte("Slot", (byte) i);
-                        instance.chestInventory.get(i).write(compoundnbt);
+                        instance.chestInventory.get(i).save(compoundnbt);
                         chestInventory.add(compoundnbt);
                     }
                 compoundNBT.put("chestInventory", chestInventory);
-                ListNBT furnaceInventory = new ListNBT();
+                ListTag furnaceInventory = new ListTag();
                 for (int i = 0; i < instance.furnaceInventory.size(); i++)
                     if (!instance.furnaceInventory.get(i).isEmpty()) {
-                        CompoundNBT compoundnbt = new CompoundNBT();
+                        CompoundTag compoundnbt = new CompoundTag();
                         compoundnbt.putByte("Slot", (byte) i);
-                        instance.furnaceInventory.get(i).write(compoundnbt);
+                        instance.furnaceInventory.get(i).save(compoundnbt);
                         furnaceInventory.add(compoundnbt);
                     }
                 compoundNBT.put("furnaceInventory", furnaceInventory);
-                ListNBT brewingInventory = new ListNBT();
+                ListTag brewingInventory = new ListTag();
                 for (int i = 0; i < instance.brewingInventory.size(); i++)
                     if (!instance.brewingInventory.get(i).isEmpty()) {
-                        CompoundNBT compoundnbt = new CompoundNBT();
+                        CompoundTag compoundnbt = new CompoundTag();
                         compoundnbt.putByte("Slot", (byte) i);
-                        instance.brewingInventory.get(i).write(compoundnbt);
+                        instance.brewingInventory.get(i).save(compoundnbt);
                         brewingInventory.add(compoundnbt);
                     }
                 compoundNBT.put("brewingInventory", brewingInventory);
-                ListNBT barrelInventory = new ListNBT();
+                ListTag barrelInventory = new ListTag();
                 for (int i = 0; i < instance.barrelInventory.size(); i++)
                     if (!instance.barrelInventory.get(i).isEmpty()) {
-                        CompoundNBT compoundnbt = new CompoundNBT();
+                        CompoundTag compoundnbt = new CompoundTag();
                         compoundnbt.putByte("Slot", (byte) i);
-                        instance.barrelInventory.get(i).write(compoundnbt);
+                        instance.barrelInventory.get(i).save(compoundnbt);
                         barrelInventory.add(compoundnbt);
                     }
                 compoundNBT.put("barrelInventory", barrelInventory);
-                ListNBT dispenserInventory = new ListNBT();
+                ListTag dispenserInventory = new ListTag();
                 for (int i = 0; i < instance.dispenserInventory.size(); i++)
                     if (!instance.dispenserInventory.get(i).isEmpty()) {
-                        CompoundNBT compoundnbt = new CompoundNBT();
+                        CompoundTag compoundnbt = new CompoundTag();
                         compoundnbt.putByte("Slot", (byte) i);
-                        instance.dispenserInventory.get(i).write(compoundnbt);
+                        instance.dispenserInventory.get(i).save(compoundnbt);
                         dispenserInventory.add(compoundnbt);
                     }
                 compoundNBT.put("dispenserInventory", dispenserInventory);
-                ListNBT hopperInventory = new ListNBT();
+                ListTag hopperInventory = new ListTag();
                 for (int i = 0; i < instance.hopperInventory.size(); i++)
                     if (!instance.hopperInventory.get(i).isEmpty()) {
-                        CompoundNBT compoundnbt = new CompoundNBT();
+                        CompoundTag compoundnbt = new CompoundTag();
                         compoundnbt.putByte("Slot", (byte) i);
-                        instance.hopperInventory.get(i).write(compoundnbt);
+                        instance.hopperInventory.get(i).save(compoundnbt);
                         hopperInventory.add(compoundnbt);
                     }
                 compoundNBT.put("hopperInventory", hopperInventory);
-                ListNBT shulkerBoxInventory = new ListNBT();
+                ListTag shulkerBoxInventory = new ListTag();
                 for (int i = 0; i < instance.shulkerBoxInventory.size(); i++)
                     if (!instance.shulkerBoxInventory.get(i).isEmpty()) {
-                        CompoundNBT compoundnbt = new CompoundNBT();
+                        CompoundTag compoundnbt = new CompoundTag();
                         compoundnbt.putByte("Slot", (byte) i);
-                        instance.shulkerBoxInventory.get(i).write(compoundnbt);
+                        instance.shulkerBoxInventory.get(i).save(compoundnbt);
                         shulkerBoxInventory.add(compoundnbt);
                     }
                 compoundNBT.put("shulkerBoxInventory", shulkerBoxInventory);
@@ -112,75 +111,75 @@ public class StandTileEntityEffects implements ICapabilitySerializable<INBT> {
             }
 
             @Override
-            public void readNBT(Capability<StandTileEntityEffects> capability, StandTileEntityEffects instance, Direction side, INBT nbt) {
-                ListNBT listNBT = ((CompoundNBT) nbt).getList("chestInventory", Constants.NBT.TAG_COMPOUND);
+            public void readNBT(Capability<StandTileEntityEffects> capability, StandTileEntityEffects instance, Direction side, Tag nbt) {
+                ListTag listNBT = ((CompoundTag) nbt).getList("chestInventory", Tag.TAG_COMPOUND);
                 for (int i = 0; i < listNBT.size(); ++i) {
-                    CompoundNBT compoundnbt = listNBT.getCompound(i);
+                    CompoundTag compoundnbt = listNBT.getCompound(i);
                     int j = compoundnbt.getByte("Slot") & 255;
-                    ItemStack itemstack = ItemStack.read(compoundnbt);
+                    ItemStack itemstack = ItemStack.of(compoundnbt);
                     if (!itemstack.isEmpty())
                         if (j < instance.chestInventory.size())
                             instance.chestInventory.set(j, itemstack);
                 }
-                ListNBT furnaceInventory = ((CompoundNBT) nbt).getList("furnaceInventory", Constants.NBT.TAG_COMPOUND);
+                ListTag furnaceInventory = ((CompoundTag) nbt).getList("furnaceInventory", Tag.TAG_COMPOUND);
                 for (int i = 0; i < furnaceInventory.size(); ++i) {
-                    CompoundNBT compoundnbt = furnaceInventory.getCompound(i);
+                    CompoundTag compoundnbt = furnaceInventory.getCompound(i);
                     int j = compoundnbt.getByte("Slot") & 255;
-                    ItemStack itemstack = ItemStack.read(compoundnbt);
+                    ItemStack itemstack = ItemStack.of(compoundnbt);
                     if (!itemstack.isEmpty())
                         if (j < instance.furnaceInventory.size())
                             instance.furnaceInventory.set(j, itemstack);
                 }
-                ListNBT brewingInventory = ((CompoundNBT) nbt).getList("brewingInventory", Constants.NBT.TAG_COMPOUND);
+                ListTag brewingInventory = ((CompoundTag) nbt).getList("brewingInventory", Tag.TAG_COMPOUND);
                 for (int i = 0; i < brewingInventory.size(); ++i) {
-                    CompoundNBT compoundnbt = brewingInventory.getCompound(i);
+                    CompoundTag compoundnbt = brewingInventory.getCompound(i);
                     int j = compoundnbt.getByte("Slot") & 255;
-                    ItemStack itemstack = ItemStack.read(compoundnbt);
+                    ItemStack itemstack = ItemStack.of(compoundnbt);
                     if (!itemstack.isEmpty())
                         if (j < instance.brewingInventory.size())
                             instance.brewingInventory.set(j, itemstack);
                 }
-                ListNBT barrelInventory = ((CompoundNBT) nbt).getList("barrelInventory", Constants.NBT.TAG_COMPOUND);
+                ListTag barrelInventory = ((CompoundTag) nbt).getList("barrelInventory", Tag.TAG_COMPOUND);
                 for (int i = 0; i < barrelInventory.size(); ++i) {
-                    CompoundNBT compoundnbt = barrelInventory.getCompound(i);
+                    CompoundTag compoundnbt = barrelInventory.getCompound(i);
                     int j = compoundnbt.getByte("Slot") & 255;
-                    ItemStack itemstack = ItemStack.read(compoundnbt);
+                    ItemStack itemstack = ItemStack.of(compoundnbt);
                     if (!itemstack.isEmpty())
                         if (j < instance.barrelInventory.size())
                             instance.barrelInventory.set(j, itemstack);
                 }
-                ListNBT dispenserInventory = ((CompoundNBT) nbt).getList("dispenserInventory", Constants.NBT.TAG_COMPOUND);
+                ListTag dispenserInventory = ((CompoundTag) nbt).getList("dispenserInventory", Tag.TAG_COMPOUND);
                 for (int i = 0; i < dispenserInventory.size(); ++i) {
-                    CompoundNBT compoundnbt = dispenserInventory.getCompound(i);
+                    CompoundTag compoundnbt = dispenserInventory.getCompound(i);
                     int j = compoundnbt.getByte("Slot") & 255;
-                    ItemStack itemstack = ItemStack.read(compoundnbt);
+                    ItemStack itemstack = ItemStack.of(compoundnbt);
                     if (!itemstack.isEmpty())
                         if (j < instance.dispenserInventory.size())
                             instance.dispenserInventory.set(j, itemstack);
                 }
-                ListNBT hopperInventory = ((CompoundNBT) nbt).getList("hopperInventory", Constants.NBT.TAG_COMPOUND);
+                ListTag hopperInventory = ((CompoundTag) nbt).getList("hopperInventory", Tag.TAG_COMPOUND);
                 for (int i = 0; i < hopperInventory.size(); ++i) {
-                    CompoundNBT compoundnbt = hopperInventory.getCompound(i);
+                    CompoundTag compoundnbt = hopperInventory.getCompound(i);
                     int j = compoundnbt.getByte("Slot") & 255;
-                    ItemStack itemstack = ItemStack.read(compoundnbt);
+                    ItemStack itemstack = ItemStack.of(compoundnbt);
                     if (!itemstack.isEmpty())
                         if (j < instance.hopperInventory.size())
                             instance.hopperInventory.set(j, itemstack);
                 }
-                ListNBT shulkerBoxInventory = ((CompoundNBT) nbt).getList("shulkerBoxInventory", Constants.NBT.TAG_COMPOUND);
+                ListTag shulkerBoxInventory = ((CompoundTag) nbt).getList("shulkerBoxInventory", Tag.TAG_COMPOUND);
                 for (int i = 0; i < shulkerBoxInventory.size(); ++i) {
-                    CompoundNBT compoundnbt = shulkerBoxInventory.getCompound(i);
+                    CompoundTag compoundnbt = shulkerBoxInventory.getCompound(i);
                     int j = compoundnbt.getByte("Slot") & 255;
-                    ItemStack itemstack = ItemStack.read(compoundnbt);
+                    ItemStack itemstack = ItemStack.of(compoundnbt);
                     if (!itemstack.isEmpty())
                         if (j < instance.shulkerBoxInventory.size())
                             instance.shulkerBoxInventory.set(j, itemstack);
                 }
             }
-        }, () -> new StandTileEntityEffects(Null()));
+        };
     }
 
-    public TileEntity getTileEntity() {
+    public BlockEntity getBlockEntity() {
         return tileEntity;
     }
 
@@ -219,12 +218,12 @@ public class StandTileEntityEffects implements ICapabilitySerializable<INBT> {
     }
 
     @Override
-    public INBT serializeNBT() {
-        return STAND_TILE_ENTITY_EFFECTS.getStorage().writeNBT(STAND_TILE_ENTITY_EFFECTS, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null);
+    public Tag serializeNBT() {
+        return STORAGE.writeNBT(STAND_TILE_ENTITY_EFFECTS, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null);
     }
 
     @Override
-    public void deserializeNBT(INBT nbt) {
-        STAND_TILE_ENTITY_EFFECTS.getStorage().readNBT(STAND_TILE_ENTITY_EFFECTS, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null, nbt);
+    public void deserializeNBT(Tag nbt) {
+        STORAGE.readNBT(STAND_TILE_ENTITY_EFFECTS, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null, nbt);
     }
 }

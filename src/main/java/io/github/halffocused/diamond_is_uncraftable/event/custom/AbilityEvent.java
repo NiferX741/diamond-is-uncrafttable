@@ -2,7 +2,7 @@ package io.github.halffocused.diamond_is_uncraftable.event.custom;
 
 import io.github.halffocused.diamond_is_uncraftable.capability.Stand;
 import io.github.halffocused.diamond_is_uncraftable.network.message.client.CToggleAbilityPacket;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 
 /**
@@ -10,12 +10,12 @@ import net.minecraftforge.event.entity.player.PlayerEvent;
  * This event is fired from {@link CToggleAbilityPacket} and has two child events.
  */
 public class AbilityEvent extends PlayerEvent {
-    public AbilityEvent(PlayerEntity player) {
+    public AbilityEvent(Player player) {
         super(player);
     }
 
     @Override
-    public PlayerEntity getPlayer() {
+    public Player getPlayer() {
         return super.getPlayer();
     }
 
@@ -24,7 +24,7 @@ public class AbilityEvent extends PlayerEvent {
      */
     public static class AbilityActivated extends AbilityEvent {
 
-        public AbilityActivated(PlayerEntity player) {
+        public AbilityActivated(Player player) {
             super(player);
         }
     }
@@ -34,7 +34,7 @@ public class AbilityEvent extends PlayerEvent {
      */
     public static class AbilityDeactivated extends AbilityEvent {
 
-        public AbilityDeactivated(PlayerEntity player) {
+        public AbilityDeactivated(Player player) {
             super(player);
         }
     }

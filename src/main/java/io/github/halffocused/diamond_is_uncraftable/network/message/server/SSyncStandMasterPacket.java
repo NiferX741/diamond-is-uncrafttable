@@ -3,11 +3,11 @@ package io.github.halffocused.diamond_is_uncraftable.network.message.server;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.AbstractStandEntity;
 import io.github.halffocused.diamond_is_uncraftable.network.message.IMessage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.network.PacketBuffer;
-import net.minecraftforge.fml.network.NetworkDirection;
-import net.minecraftforge.fml.network.NetworkEvent;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
@@ -24,13 +24,13 @@ public class SSyncStandMasterPacket implements IMessage<SSyncStandMasterPacket> 
     }
 
     @Override
-    public void encode(SSyncStandMasterPacket message, PacketBuffer buffer) {
+    public void encode(SSyncStandMasterPacket message, FriendlyByteBuf buffer) {
         buffer.writeInt(message.standID);
         buffer.writeInt(message.masterID);
     }
 
     @Override
-    public SSyncStandMasterPacket decode(PacketBuffer buffer) {
+    public SSyncStandMasterPacket decode(FriendlyByteBuf buffer) {
         return new SSyncStandMasterPacket(buffer.readInt(), buffer.readInt());
     }
 
@@ -38,11 +38,11 @@ public class SSyncStandMasterPacket implements IMessage<SSyncStandMasterPacket> 
     public void handle(SSyncStandMasterPacket message, Supplier<NetworkEvent.Context> ctx) {
         if (ctx.get().getDirection() == NetworkDirection.PLAY_TO_CLIENT) {
             ctx.get().enqueueWork(() -> {
-                if (Minecraft.getInstance().world == null) return;
-                Entity stand = Minecraft.getInstance().world.getEntityByID(message.standID);
-                Entity master = Minecraft.getInstance().world.getEntityByID(message.masterID);
+                if (Minecraft.getInstance().level == null) return;
+                Entity stand = Minecraft.getInstance().level.getEntity(message.standID);
+                Entity master = Minecraft.getInstance().level.getEntity(message.masterID);
                 if (stand != null && master != null)
-                    ((AbstractStandEntity) stand).setMaster((PlayerEntity) master);
+                    ((AbstractStandEntity) stand).setMaster((Player) master);
             });
         }
         ctx.get().setPacketHandled(true);

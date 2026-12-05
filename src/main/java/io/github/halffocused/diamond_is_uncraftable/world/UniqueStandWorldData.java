@@ -1,50 +1,29 @@
-package io.github.halffocused.diamond_is_uncraftable.world;
-
-import java.util.function.Supplier;
+package io.github.halffocused.diamond_is_uncraftable.level;
 
 import io.github.halffocused.diamond_is_uncraftable.DiamondIsUncraftable;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.world.server.ServerWorld;
-import net.minecraft.world.storage.DimensionSavedDataManager;
-import net.minecraft.world.storage.WorldSavedData;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.saveddata.SavedData;
 
-public class UniqueStandWorldData extends WorldSavedData implements Supplier {
-    public CompoundNBT data = new CompoundNBT();
+public class UniqueStandWorldData extends SavedData {
+    public CompoundTag data = new CompoundTag();
 
-    public UniqueStandWorldData()
-    {
-        super(DiamondIsUncraftable.MOD_ID);
+    public UniqueStandWorldData() {
     }
 
-    public UniqueStandWorldData(String name)
-    {
-        super(name);
-    }
-
-    @Override
-    public void read(CompoundNBT nbt)
-    {
-        data = nbt.getCompound("TakenStands");
+    public static UniqueStandWorldData load(CompoundTag nbt) {
+        UniqueStandWorldData saved = new UniqueStandWorldData();
+        saved.data = nbt.getCompound("TakenStands");
+        return saved;
     }
 
     @Override
-    public CompoundNBT write(CompoundNBT nbt)
-    {
+    public CompoundTag save(CompoundTag nbt) {
         nbt.put("TakenStands", data);
         return nbt;
     }
 
-    public static UniqueStandWorldData forWorld(ServerWorld world)
-    {
-        DimensionSavedDataManager storage = world.getSavedData();
-        Supplier<UniqueStandWorldData> sup = new UniqueStandWorldData();
-
-        return storage.getOrCreate(sup, DiamondIsUncraftable.MOD_ID);
-    }
-
-    @Override
-    public Object get()
-    {
-        return this;
+    public static UniqueStandWorldData forWorld(ServerLevel world) {
+        return world.getDataStorage().computeIfAbsent(UniqueStandWorldData::load, UniqueStandWorldData::new, DiamondIsUncraftable.MOD_ID);
     }
 }

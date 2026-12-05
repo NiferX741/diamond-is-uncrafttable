@@ -1,7 +1,6 @@
 package io.github.halffocused.diamond_is_uncraftable.client.entity.model;
 
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.attack.AbstractStandAttackEntity;
-import net.minecraft.client.renderer.model.ModelRenderer;
 
 public class DefaultStandAttackModel<T extends AbstractStandAttackEntity> extends AbstractStandAttackModel<T> {
     private final ModelRenderer Punch;

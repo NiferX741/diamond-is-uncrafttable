@@ -3,7 +3,7 @@ package io.github.halffocused.diamond_is_uncraftable.network.message;
 import io.github.halffocused.diamond_is_uncraftable.DiamondIsUncraftable;
 import io.github.halffocused.diamond_is_uncraftable.network.message.client.*;
 import io.github.halffocused.diamond_is_uncraftable.network.message.server.*;
-import net.minecraftforge.fml.network.NetworkDirection;
+import net.minecraftforge.network.NetworkDirection;
 
 import java.util.Optional;
 

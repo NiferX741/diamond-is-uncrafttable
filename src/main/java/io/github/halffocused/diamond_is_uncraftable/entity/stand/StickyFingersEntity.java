@@ -4,13 +4,16 @@ import io.github.halffocused.diamond_is_uncraftable.capability.Stand;
 import io.github.halffocused.diamond_is_uncraftable.config.DiamondIsUncraftableConfig;
 import io.github.halffocused.diamond_is_uncraftable.util.Util;
 import io.github.halffocused.diamond_is_uncraftable.util.movesets.HoveringMoveHandler;
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.*;
-import net.minecraft.util.math.vector.Vector3d;
-import net.minecraft.world.World;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.*;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
 
@@ -19,13 +22,13 @@ public class StickyFingersEntity extends AbstractStandEntity {
     public LivingEntity disguiseEntity;
     int zipLineTicks = 0;
     boolean layingZipLine = false;
-    Vector3d zipLineStartPoint;
-    Vector3d zipLinePoint;
+    Vec3 zipLineStartPoint;
+    Vec3 zipLinePoint;
     ArrayList<ZipLinePoint> zipLinePoints = new ArrayList<>();
     ArrayList<ZippedBlock> zippedBlocks = new ArrayList<>();
     ArrayList<ZippedBlock> adjacentZippedBlocks = new ArrayList<>();
-    Vector3d initialLookVec;
-    Vector3d increment;
+    Vec3 initialLookVec;
+    Vec3 increment;
     static final double ZIP_INCREMENT = 0.3;
 
 
@@ -37,8 +40,8 @@ public class StickyFingersEntity extends AbstractStandEntity {
     }
     ZipLineDirection zipLineDirection;
 
-    public StickyFingersEntity(EntityType<? extends AbstractStandEntity> type, World world) {
-        super(type, world);
+    public StickyFingersEntity(EntityType<? extends AbstractStandEntity> type, Level level) {
+        super(type, level);
     }
 
     public HoveringMoveHandler getController(){
@@ -46,16 +49,16 @@ public class StickyFingersEntity extends AbstractStandEntity {
     }
 
     public void toggleZippedBlock() {
-        if (getMaster() == null || world.isRemote()) return;
+        if (getMaster() == null || level.isClientSide()) return;
             //Raytracing but awesome
             //Just kidding, it's never awesome
-            Vector3d lookVector = master.getLookVec().normalize();
+            Vec3 lookVector = master.getLookAngle().normalize();
             boolean hasTriggered = false;
             for(int i = 0; i < 40 && !hasTriggered; i++){
                 double distance = 0.2 * i;
-                double posX = master.getPosX() + (lookVector.x * distance);
-                double posY = master.getPosY() + master.getEyeHeight() + (lookVector.y * distance);
-                double posZ = master.getPosZ() + (lookVector.z * distance);
+                double posX = master.getX() + (lookVector.x * distance);
+                double posY = master.getY() + master.getEyeHeight() + (lookVector.y * distance);
+                double posZ = master.getZ() + (lookVector.z * distance);
                 if(i % 3 == 0) {
                     Util.spawnParticle(this, 10, posX, posY, posZ, 0.6, 0.6, 0.6, 1);
                 }
@@ -70,7 +73,7 @@ public class StickyFingersEntity extends AbstractStandEntity {
                         adjacentZippedBlocks.add(zipped);
                         addAdjacentZippedBlocks(zipped.position);
 
-                        if (master.isSneaking()) {
+                        if (master.isShiftKeyDown()) {
                             for(ZippedBlock block: adjacentZippedBlocks){
                                 if(!block.toggled){
                                     block.switchState();
@@ -88,7 +91,7 @@ public class StickyFingersEntity extends AbstractStandEntity {
         }
 
     public void addZippedBlock() {
-        if (getMaster() == null || world.isRemote || disguiseEntity != null) return;
+        if (getMaster() == null || level.isClientSide || disguiseEntity != null) return;
         BlockPos pos = lookingAt(master, false);
         ZippedBlock block = null;
         if(pos != null) {
@@ -100,8 +103,8 @@ public class StickyFingersEntity extends AbstractStandEntity {
         }
 
         if(pos != null && block == null && zippedBlocks.size() < DiamondIsUncraftableConfig.COMMON.maxStickyFingersBlocks.get()) {
-            if(world.getBlockState(pos).getBlockHardness(world, pos) != -1f) {
-                zippedBlocks.add(new ZippedBlock(this, 1, pos, true, world.getBlockState(pos), world));
+            if(level.getBlockState(pos).getDestroySpeed(level, pos) != -1f) {
+                zippedBlocks.add(new ZippedBlock(this, 1, pos, true, level.getBlockState(pos), level));
                 double min = 0.1;
                 Util.spawnParticle(this, 11, pos.getX() + 0.5, pos.getY() - 0.1, pos.getZ() + 0.5, min, min, min, 1);
                 Util.spawnParticle(this, 11, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, min, min, min, 1);
@@ -114,11 +117,11 @@ public class StickyFingersEntity extends AbstractStandEntity {
     }
 
     public void zipLine() {
-        if (getMaster() == null || world.isRemote || disguiseEntity != null) return;
+        if (getMaster() == null || level.isClientSide || disguiseEntity != null) return;
 
         if(!layingZipLine && master.isOnGround()) {
-            zipLineStartPoint = master.getPositionVec();
-            zipLinePoint = master.getPositionVec();
+            zipLineStartPoint = master.position();
+            zipLinePoint = master.position();
             initialLookVec = Util.rotationVectorIgnoreY(master).normalize();
             increment = initialLookVec.scale(ZIP_INCREMENT);
             zipLineDirection = ZipLineDirection.FORWARD;
@@ -136,17 +139,17 @@ public class StickyFingersEntity extends AbstractStandEntity {
         if (getMaster() != null) {
 
             followMaster();
-            setRotationYawHead(master.rotationYawHead);
-            setRotation(master.rotationYaw, master.rotationPitch);
+            setYHeadRot(master.yHeadRot);
+            setRot(master.getYRot(), master.getXRot());
 
             if (layingZipLine) {
 
-                if(master.getPositionVec().distanceTo(zipLineStartPoint) > 1){
+                if(master.position().distanceTo(zipLineStartPoint) > 1){
                     zipLinePoints.clear();
                     layingZipLine = false;
                 }else{
 
-                    Vector3d nextPoint;
+                    Vec3 nextPoint;
                     boolean gotNextPoint = false;
                     int passes = 0;
                     zipLineTicks++;
@@ -156,22 +159,22 @@ public class StickyFingersEntity extends AbstractStandEntity {
                             increment = initialLookVec.scale(ZIP_INCREMENT);
                             nextPoint = zipLinePoint.add(increment);
 
-                            if (Util.isPointAtVecSolid(world, nextPoint)) {
+                            if (Util.isPointAtVecSolid(level, nextPoint)) {
                                 zipLineDirection = ZipLineDirection.UP;
                                 nextPoint = zipLinePoint;
-                            } else if (!Util.isPointAtVecSolid(world, new Vector3d(nextPoint.getX(), nextPoint.getY() - ZIP_INCREMENT, nextPoint.getZ()))) {
+                            } else if (!Util.isPointAtVecSolid(level, new Vec3(nextPoint.x, nextPoint.y - ZIP_INCREMENT, nextPoint.z))) {
                                 zipLineDirection = ZipLineDirection.DOWN;
                             } else {
                                 nextPoint = zipLinePoint.add(increment);
                                 gotNextPoint = true;
                             }
                         } else if (zipLineDirection == ZipLineDirection.UP) {
-                            increment = new Vector3d(0, 0.2, 0);
+                            increment = new Vec3(0, 0.2, 0);
                             nextPoint = zipLinePoint.add(increment);
-                            if (Util.isPointAtVecSolid(world, nextPoint)) {
+                            if (Util.isPointAtVecSolid(level, nextPoint)) {
                                 zipLineDirection = ZipLineDirection.BACKWARD;
                                 nextPoint = zipLinePoint;
-                            } else if (!Util.isPointAtVecSolid(world, nextPoint.add(initialLookVec.scale(ZIP_INCREMENT)))) {
+                            } else if (!Util.isPointAtVecSolid(level, nextPoint.add(initialLookVec.scale(ZIP_INCREMENT)))) {
                                 zipLineDirection = ZipLineDirection.FORWARD;
                                 nextPoint = zipLinePoint.add(increment);
                             } else {
@@ -179,12 +182,12 @@ public class StickyFingersEntity extends AbstractStandEntity {
                                 gotNextPoint = true;
                             }
                         } else if (zipLineDirection == ZipLineDirection.BACKWARD) {
-                            increment = initialLookVec.scale(ZIP_INCREMENT).inverse();
+                            increment = initialLookVec.scale(ZIP_INCREMENT).reverse();
                             nextPoint = zipLinePoint.add(increment);
-                            if (Util.isPointAtVecSolid(world, nextPoint)) {
+                            if (Util.isPointAtVecSolid(level, nextPoint)) {
                                 zipLineDirection = ZipLineDirection.DOWN;
                                 nextPoint = zipLinePoint;
-                            } else if (!Util.isPointAtVecSolid(world, nextPoint.add(new Vector3d(0, ZIP_INCREMENT, 0)))) {
+                            } else if (!Util.isPointAtVecSolid(level, nextPoint.add(new Vec3(0, ZIP_INCREMENT, 0)))) {
                                 zipLineDirection = ZipLineDirection.UP;
                                 nextPoint = zipLinePoint.add(increment);
                             } else {
@@ -192,12 +195,12 @@ public class StickyFingersEntity extends AbstractStandEntity {
                                 gotNextPoint = true;
                             }
                         } else {
-                            increment = new Vector3d(0, -ZIP_INCREMENT, 0);
+                            increment = new Vec3(0, -ZIP_INCREMENT, 0);
                             nextPoint = zipLinePoint.add(increment);
-                            if (Util.isPointAtVecSolid(world, nextPoint)) {
+                            if (Util.isPointAtVecSolid(level, nextPoint)) {
                                 zipLineDirection = ZipLineDirection.FORWARD;
                                 nextPoint = zipLinePoint;
-                            } else if (!Util.isPointAtVecSolid(world, nextPoint.add(initialLookVec.scale(ZIP_INCREMENT).inverse()))) {
+                            } else if (!Util.isPointAtVecSolid(level, nextPoint.add(initialLookVec.scale(ZIP_INCREMENT).reverse()))) {
                                 zipLineDirection = ZipLineDirection.BACKWARD;
                                 nextPoint = zipLinePoint.add(increment);
                             } else {
@@ -217,7 +220,7 @@ public class StickyFingersEntity extends AbstractStandEntity {
                 zipLineTicks = 0;
                 if (zipLinePoints.size() > 0) {
                     double yShift = zipLinePoints.get(0).isCeilingLine ? -2 : 0;
-                    master.setPositionAndUpdate(zipLinePoints.get(0).x, zipLinePoints.get(0).y + yShift, zipLinePoints.get(0).z);
+                    master.teleportTo(zipLinePoints.get(0).x, zipLinePoints.get(0).y + yShift, zipLinePoints.get(0).z);
                     for (int i = 0; i < 4; i++) {
                         if (zipLinePoints.size() > 0) {
                             zipLinePoints.remove(0);
@@ -235,7 +238,7 @@ public class StickyFingersEntity extends AbstractStandEntity {
                 //Util.spawnParticle(this,11, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 1.5, 1.5, 1.5, 2);
                 double min = 0.1;
                 if (block.toggled) {
-                    if (this.ticksExisted % 10 == 0) {
+                    if (this.tickCount % 10 == 0) {
                         Util.spawnParticle(this, 11, pos.getX() + 0.5, pos.getY() - 0.1, pos.getZ() + 0.5, min, min, min, 1);
                         Util.spawnParticle(this, 11, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, min, min, min, 1);
                         Util.spawnParticle(this, 11, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() - 0.1, min, min, min, 1);
@@ -285,14 +288,14 @@ public class StickyFingersEntity extends AbstractStandEntity {
         }
     }
 
-    private BlockPos lookingAt(PlayerEntity player, boolean isFluid){
+    private BlockPos lookingAt(Player player, boolean isFluid){
         ArrayList<String> list = new ArrayList<String>();
 
-        RayTraceResult block =  player.pick(5.0D, 0.0F, isFluid);
+        HitResult block =  player.pick(5.0D, 0.0F, isFluid);
 
-        if(block.getType() == RayTraceResult.Type.BLOCK)
+        if(block.getType() == HitResult.Type.BLOCK)
         {
-            return ((BlockRayTraceResult)block).getPos();
+            return ((BlockHitResult)block).getBlockPos();
         }else{
             return null;
         }
@@ -332,28 +335,28 @@ public class StickyFingersEntity extends AbstractStandEntity {
 
 
     static class ZippedBlock{
-        World world;
+        Level level;
         public BlockPos position;
         public boolean toggled;
         public BlockState blockState;
         public StickyFingersEntity stand;
         int index;
 
-        public ZippedBlock(StickyFingersEntity standIn, int indexIn, BlockPos positionIn, boolean toggledIn, BlockState blockTypeIn, World worldIn){
+        public ZippedBlock(StickyFingersEntity standIn, int indexIn, BlockPos positionIn, boolean toggledIn, BlockState blockTypeIn, Level worldIn){
             position = positionIn;
             toggled = toggledIn;
             blockState = blockTypeIn;
-            world = worldIn;
+            level = worldIn;
             stand = standIn;
             index = indexIn;
         }
 
         public void switchState(){
             if(toggled){
-                blockState = world.getBlockState(position);
-                world.removeBlock(position, false);
+                blockState = level.getBlockState(position);
+                level.removeBlock(position, false);
             }else{
-                world.setBlockState(position, blockState);
+                level.setBlock(position, blockState, 3);
                 double min = 0.1;
                 Util.spawnParticle(stand, 11, position.getX() + 0.5, position.getY() - 0.1, position.getZ() + 0.5, min, min, min, 1);
                 Util.spawnParticle(stand, 11, position.getX() + 0.5, position.getY() + 1.1, position.getZ() + 0.5, min, min, min, 1);

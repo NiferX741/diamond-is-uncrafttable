@@ -3,20 +3,20 @@ package io.github.halffocused.diamond_is_uncraftable.util.frame;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.AbstractStandEntity;
 import io.github.halffocused.diamond_is_uncraftable.util.Util;
 import io.github.halffocused.diamond_is_uncraftable.util.movesets.Move;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.potion.EffectInstance;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.Level;
 
 import java.util.List;
 
 public class EffectFrame extends AbstractFrame{
 
-    private EffectInstance effect;
+    private MobEffectInstance effect;
     private double hitboxRange;
 
-    public EffectFrame(int tickIn, EffectInstance effectIn, double hitboxRangeIn) {
+    public EffectFrame(int tickIn, MobEffectInstance effectIn, double hitboxRangeIn) {
         super(tickIn);
         effect = effectIn;
         hitboxRange = hitboxRangeIn;
@@ -26,7 +26,7 @@ public class EffectFrame extends AbstractFrame{
         return hitboxRange;
     }
 
-    public EffectInstance getEffectInstance(){
+    public MobEffectInstance getEffectInstance(){
         return effect;
     }
 
@@ -34,16 +34,16 @@ public class EffectFrame extends AbstractFrame{
     @Override
     public void doThing(AbstractStandEntity standEntity, Move assignedMove) {
         if(standEntity.getServer() == null) {return;}
-        World world = standEntity.getServer().getWorld(standEntity.world.getDimensionKey());
-        if(world == null || standEntity.getServer().getWorld(standEntity.world.getDimensionKey()) == null) {return;}
+        Level world = standEntity.getServer().getLevel(standEntity.level.dimension());
+        if(world == null || standEntity.getServer().getLevel(standEntity.level.dimension()) == null) {return;}
 
-        AxisAlignedBB hitbox = Util.getAttackHitbox(standEntity, getHitboxRange());
+        AABB hitbox = Util.getAttackHitbox(standEntity, getHitboxRange());
 
-        List<Entity> listOfEntities = world.getEntitiesWithinAABBExcludingEntity(standEntity, hitbox);
+        List<Entity> listOfEntities = world.getEntities(standEntity, hitbox);
 
         for (Entity parseList : listOfEntities) {
             if (parseList instanceof LivingEntity) {
-                ((LivingEntity) parseList).addPotionEffect(getEffectInstance());
+                ((LivingEntity) parseList).addEffect(getEffectInstance());
             }
         }
     }

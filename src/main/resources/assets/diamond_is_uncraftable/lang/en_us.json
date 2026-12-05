@@ -35,6 +35,11 @@
   "item.diamond_is_uncraftable.the_emperor": "The Emperor",
   "item.diamond_is_uncraftable.beach_boy": "Beach Boy",
   "item.diamond_is_uncraftable.stand_disc": "Stand Disc",
+  "item.diamond_is_uncraftable.rokakaka": "Rokakaka",
+  "item.diamond_is_uncraftable.requiem_arrow": "Requiem Arrow",
+  "block.diamond_is_uncraftable.rokakaka_bush": "Rokakaka Bush",
+  "block.diamond_is_uncraftable.rokakaka_bush_top": "Rokakaka Bush",
+  "death.attack.rokakaka": "%1$s was rejected by the Rokakaka",
   "item.diamond_is_uncraftable.canzoni_preferite.desc": "Yugo Kanno, Daisuke Hasegawa - canzoni preferite",
 
   "effect.diamond_is_uncraftable.crimson_effect_user": "The Results",

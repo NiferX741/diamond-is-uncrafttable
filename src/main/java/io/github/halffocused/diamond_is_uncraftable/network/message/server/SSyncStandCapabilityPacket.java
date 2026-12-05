@@ -3,46 +3,46 @@ package io.github.halffocused.diamond_is_uncraftable.network.message.server;
 import io.github.halffocused.diamond_is_uncraftable.DiamondIsUncraftable;
 import io.github.halffocused.diamond_is_uncraftable.capability.Stand;
 import io.github.halffocused.diamond_is_uncraftable.network.message.IMessage;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.nbt.INBT;
-import net.minecraft.network.PacketBuffer;
-import net.minecraftforge.fml.network.NetworkDirection;
-import net.minecraftforge.fml.network.NetworkEvent;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
 public class SSyncStandCapabilityPacket implements IMessage<SSyncStandCapabilityPacket> {
-    private INBT data;
+    private Tag data;
 
     public SSyncStandCapabilityPacket() {
     }
 
-    private SSyncStandCapabilityPacket(CompoundNBT compoundNBT) {
+    private SSyncStandCapabilityPacket(CompoundTag compoundNBT) {
         data = compoundNBT;
     }
 
     public SSyncStandCapabilityPacket(Stand props) {
-        data = Stand.STAND.getStorage().writeNBT(Stand.STAND, props, null);
+        data = Stand.STORAGE.writeNBT(Stand.STAND, props, null);
     }
 
     @Override
-    public void encode(SSyncStandCapabilityPacket message, PacketBuffer buffer) {
-        buffer.writeCompoundTag((CompoundNBT) message.data);
+    public void encode(SSyncStandCapabilityPacket message, FriendlyByteBuf buffer) {
+        buffer.writeNbt((CompoundTag) message.data);
     }
 
     @Override
-    public SSyncStandCapabilityPacket decode(PacketBuffer buffer) {
-        return new SSyncStandCapabilityPacket(buffer.readCompoundTag());
+    public SSyncStandCapabilityPacket decode(FriendlyByteBuf buffer) {
+        return new SSyncStandCapabilityPacket(buffer.readNbt());
     }
 
     @Override
     public void handle(SSyncStandCapabilityPacket message, Supplier<NetworkEvent.Context> ctx) {
         if (ctx.get().getDirection() == NetworkDirection.PLAY_TO_CLIENT) {
             ctx.get().enqueueWork(() -> {
-                PlayerEntity player = DiamondIsUncraftable.PROXY.getPlayer();
+                Player player = DiamondIsUncraftable.PROXY.getPlayer();
                 if (player == null) return;
-                Stand.getLazyOptional(player).ifPresent(props -> Stand.STAND.getStorage().readNBT(Stand.STAND, props, null, message.data));
+                Stand.getLazyOptional(player).ifPresent(props -> Stand.STORAGE.readNBT(Stand.STAND, props, null, message.data));
             });
         }
         ctx.get().setPacketHandled(true);

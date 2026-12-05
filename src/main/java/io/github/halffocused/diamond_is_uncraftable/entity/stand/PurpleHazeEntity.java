@@ -1,229 +1,334 @@
 package io.github.halffocused.diamond_is_uncraftable.entity.stand;
 
-import io.github.halffocused.diamond_is_uncraftable.capability.Stand;
-import io.github.halffocused.diamond_is_uncraftable.init.EffectInit;
-import io.github.halffocused.diamond_is_uncraftable.util.*;
+import com.mojang.math.Vector3f;
+import io.github.halffocused.diamond_is_uncraftable.util.AttackFramedata;
+import io.github.halffocused.diamond_is_uncraftable.util.IOnHit;
 import io.github.halffocused.diamond_is_uncraftable.util.movesets.HoveringMoveHandler;
-import io.github.halffocused.diamond_is_uncraftable.util.movesets.Move;
-import io.github.halffocused.diamond_is_uncraftable.util.movesets.Stance;
-import io.github.halffocused.diamond_is_uncraftable.util.movesets.WalkingMoveHandler;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.potion.EffectInstance;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.SoundCategory;
-import net.minecraft.util.SoundEvents;
-import net.minecraft.util.math.*;
-import net.minecraft.util.math.vector.Vector3d;
-import net.minecraft.util.text.StringTextComponent;
-import net.minecraft.util.text.Style;
-import net.minecraft.util.text.TextFormatting;
-import net.minecraft.world.Explosion;
-import net.minecraft.world.World;
-import software.bernie.geckolib3.core.IAnimatable;
+import io.github.halffocused.diamond_is_uncraftable.util.movesets.MovementAnimationHolder;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import io.github.halffocused.diamond_is_uncraftable.init.SoundInit;
 
-@SuppressWarnings("ConstantConditions")
-public class PurpleHazeEntity extends AbstractStandEntity implements IAnimatable, IWalkingStand, IOnHit, ICommandGrab {
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
 
-    int viralModifier = 0;
+/**
+ * Hovering stand. Basic attacks use The World's jab and barrage timing.
+ * Ability 1 drops a poison cloud. Ability 2 sends it out to hunt hostiles.
+ */
+public class PurpleHazeEntity extends AbstractStandEntity implements IOnHit {
+    private static final double HUNT_RANGE = 24.0D;
+    private static final double ZONE_RADIUS = 4.0D;
+    private static final int ZONE_LIFE = 160;
+    private static final DustParticleOptions POISON_DUST = new DustParticleOptions(new Vector3f(0.72F, 0.05F, 1.0F), 2.2F);
 
-    AttackFramedata normalPunchData = new AttackFramedata(22)
-            .addDamageFrame(9, 4, Vector3d.ZERO, 2.0, 3)
-            .addDamageFrame(12, 6, Vector3d.ZERO, 2.0, 3);
+    private final List<PoisonZone> zones = new ArrayList<>();
+    private boolean hunting;
+    private LivingEntity prey;
+    private int abilityDelay;
 
-    AttackFramedata ragePunchData = new AttackFramedata(14)
-            .addDamageFrame(9, 10, Vector3d.ZERO, 2.0, 1, false);
+    private final AttackFramedata punchData = new AttackFramedata(19)
+            .addDamageFrame(7, 3, Vec3.ZERO, 2.1, 2)
+            .addDamageFrame(9, 4, Vec3.ZERO, 2.2, 2);
 
-    AttackFramedata rageSlam = new AttackFramedata(50)
-            .addRadialDamageFrame(31, 16, new Vector3d(0, 0.7, 0), 6, false)
-            .addMessageFrame(31, 1, 0,0);
+    private final AttackFramedata barrageData = new AttackFramedata(125)
+            .generateInterval(10, 125, 2, 2, Vec3.ZERO, 1.7, 6);
 
-    AttackFramedata barrageData = new AttackFramedata(109)
-            .generateInterval(45, 108, 2, 2, Vector3d.ZERO, 3, 4);
+    private final HoveringMoveHandler controller = new HoveringMoveHandler(this)
+            .addMove("Jab", 1, punchData, "jab", 1.6)
+            .addMove("Barrage", 2, barrageData, "MUDA", 1.6);
 
-    AttackFramedata commandGrabData = new AttackFramedata(80)
-            .addGrabFrame(23, 3.0);
-
-
-
-    public HoveringMoveHandler getController(){
-        return null;
+    public PurpleHazeEntity(EntityType<? extends AbstractStandEntity> type, Level level) {
+        super(type, level);
     }
 
-    Stance normalStance = new Stance(1, 0.17, 0.5, 3, 2, 12,"idle", "forward", false)
-            .addWalkingMove(1, new Move("Double Punch", normalPunchData, "jab", 1, -3), 1.0, 3, 20);
-
-    Stance enragedStance = new Stance(3, 0.25, 0.5, 10, -1, 15,"rageidle", "ragesprint", true)
-            .addWalkingMove(1, new Move("Rage Punch", ragePunchData, "ragepunch", 1, -3, true), 0.7, 3, 15)
-            .addWalkingMove(2, new Move("Rage Slam", rageSlam, "rageslam", 2, -3, true), 0.3, 6, 20);
-
-    Stance violentStance = new Stance(2, 0.17, 0.5, 3, 2, 12,"idle", "forward", false)
-            .addWalkingMove(1, new Move("Double Punch", normalPunchData, "jab", 1, -3), 0.6, 3, 20)
-            .addWalkingMove(2, new Move("Rage Punch", ragePunchData, "ragepunch", 2, -3), 0.4, 3, 20);
-
-    WalkingMoveHandler controller = new WalkingMoveHandler(this, 1)
-            .addStance(normalStance)
-            .addStance(enragedStance)
-            .addStance(violentStance);
-
-    public PurpleHazeEntity(EntityType<? extends AbstractStandEntity> type, World world) {
-        super(type, world);
+    @Override
+    public HoveringMoveHandler getController() {
+        return controller;
     }
 
-    public void commandGrab() {
-        if(controller.getActiveStance().getId() != 3){
-            controller.setMoveActive(3);
+    @Override
+    public MovementAnimationHolder getMovementAnimations() {
+        return new MovementAnimationHolder().create("idle", "foward", "right2", "right", "backwards");
+    }
+
+    @Override
+    public SoundEvent getSpawnSound() {
+        return SoundInit.SUMMON_STAND.get();
+    }
+
+    @Override
+    public void onHit(LivingEntity entity, float damage) {
+        if (level.isClientSide || entity == this || entity == master) {
+            return;
+        }
+        poison(entity);
+        if (entity instanceof AbstractStandEntity stand) {
+            LivingEntity owner = stand.getMaster();
+            if (owner != null && owner != master && owner != entity) {
+                poison(owner);
+            }
+        }
+    }
+
+    private void poison(LivingEntity entity) {
+        entity.addEffect(new MobEffectInstance(MobEffects.POISON, 140, 1, false, true));
+        if (level instanceof ServerLevel server) {
+            puff(server, POISON_DUST, entity.getX(), entity.getY() + entity.getBbHeight() * 0.6D, entity.getZ(), 22, 0.35D, 0.45D, 0.35D);
+            puff(server, ParticleTypes.WITCH, entity.getX(), entity.getY() + entity.getBbHeight() * 0.5D, entity.getZ(), 10, 0.25D, 0.35D, 0.25D);
+        }
+    }
+
+    public void poisonZone() {
+        if (level.isClientSide || getMaster() == null || abilityDelay > 0) {
+            return;
+        }
+        if (!spendEnergy(40, true)) {
+            master.displayClientMessage(new TextComponent("Pas assez d'énergie.").setStyle(Style.EMPTY.applyFormat(ChatFormatting.RED)), true);
+            return;
+        }
+        abilityDelay = 20;
+        Vec3 look = master.getLookAngle();
+        double x = master.getX() + look.x * 4.0D;
+        double y = master.getY();
+        double z = master.getZ() + look.z * 4.0D;
+        if (zones.size() >= 3) {
+            zones.remove(0);
+        }
+        PoisonZone zone = new PoisonZone(x, y, z);
+        zones.add(zone);
+        if (level instanceof ServerLevel server) {
+            showZone(server, zone);
+        }
+        affectZone(zone, true);
+        level.playSound(null, x, y, z, SoundEvents.SPLASH_POTION_BREAK, SoundSource.NEUTRAL, 1.2F, 0.6F);
+        master.displayClientMessage(new TextComponent("Zone de poison.").setStyle(Style.EMPTY.applyFormat(ChatFormatting.DARK_PURPLE)), true);
+    }
+
+    public void toggleHunt() {
+        if (level.isClientSide || getMaster() == null || abilityDelay > 0) {
+            return;
+        }
+        abilityDelay = 12;
+        if (!hunting && !spendEnergy(20, true)) {
+            master.displayClientMessage(new TextComponent("Pas assez d'énergie.").setStyle(Style.EMPTY.applyFormat(ChatFormatting.RED)), true);
+            return;
+        }
+        hunting = !hunting;
+        prey = null;
+        controller.cancelActiveMoves();
+        if (hunting) {
+            level.playSound(null, blockPosition(), SoundEvents.EVOKER_PREPARE_ATTACK, SoundSource.NEUTRAL, 0.8F, 0.6F);
+            master.displayClientMessage(new TextComponent("Purple Haze part chasser.").setStyle(Style.EMPTY.applyFormat(ChatFormatting.LIGHT_PURPLE)), true);
+        } else {
+            master.displayClientMessage(new TextComponent("Purple Haze revient.").setStyle(Style.EMPTY.applyFormat(ChatFormatting.GRAY)), true);
         }
     }
 
     @Override
-    public void playSpawnSound() {
-        world.playSound(null, getMaster().getPosition(), getSpawnSound(), SoundCategory.NEUTRAL, 2, 1);
+    public void followMaster() {
+        if (master == null) {
+            return;
+        }
+        if (hunting) {
+            LivingEntity target = lockedPrey();
+            if (target != null) {
+                chase(target);
+                return;
+            }
+        }
+        super.followMaster();
+    }
+
+    @Override
+    public void goToAttackPosition(double distanceIn) {
+        if (hunting && prey != null && prey.isAlive()) {
+            Vec3 away = position().subtract(prey.position());
+            if (away.lengthSqr() < 0.04D) {
+                away = new Vec3(0.0D, 0.0D, 1.0D);
+            }
+            Vec3 spot = prey.position().add(away.normalize().scale(1.4D));
+            setPos(spot.x, prey.getY(), spot.z);
+            face(prey);
+            return;
+        }
+        super.goToAttackPosition(distanceIn);
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (getMaster() != null) {
-
-            Stand.getLazyOptional(master).ifPresent(stand ->{
-
-                if(controller.getActiveStanceId() == 3) {
-                    if (this.ticksExisted % 40 == 0) {
-                        stand.setRage(Math.max(stand.getRage() - 1, 0));
-                    }
-                }else{
-                    if (this.ticksExisted % 25 == 0) {
-                        stand.setRage(Math.max(stand.getRage() - 1, 0));
-                    }
-                }
-
-            });
-
-            if(controller.getActiveStanceId() == 3){
-                if(getDistance(master) > 20){
-                    this.setPosition(master.getPosX(), master.getPosY(), master.getPosZ());
-                }
-            }
+        if (level.isClientSide || getMaster() == null) {
+            return;
         }
-
-        Stand.getLazyOptional(master).ifPresent(stand -> {
-            stand.setPreventUnsummon2(stand.getRage() >= 25);
-
-            Style warningStyle = Style.EMPTY.setUnderlined(true);
-            if((this.ticksExisted + 20) % 20 >= 11){
-                warningStyle.setFormatting(TextFormatting.RED);
-            }else{
-                warningStyle.setFormatting(TextFormatting.GRAY);
-            }
-            String message = "";
-            if(stand.getRage() < 25){
-                message = "Purple Haze: Under Control";
-                viralModifier = 0;
-                controller.setActiveStance(1);
-            }else if(stand.getRage() < 50){
-                message = "Purple Haze: Mildly Angered";
-                viralModifier = 0;
-                controller.setActiveStance(1);
-            }else if(stand.getRage() < 75){
-                message = "Purple Haze: Violent";
-                viralModifier = 1;
-                controller.setActiveStance(2);
-            }else if(stand.getRage() < 100){
-                message = "Purple Haze: On The Verge!";
-                viralModifier = 1;
-                controller.setActiveStance(2);
-            }else if(stand.getRage() >= 100){
-                message = "Purple Haze: Rampaging!";
-                viralModifier = 2;
-                controller.setActiveStance(3);
-            }
-
-            master.sendStatusMessage(new StringTextComponent(message).setStyle(warningStyle), true);
-        });
-
-
+        abilityDelay = Math.max(0, abilityDelay - 1);
+        tickZones();
+        if (!hunting) {
+            return;
+        }
+        if (!spendEnergy(8.0D / 20.0D, true)) {
+            hunting = false;
+            prey = null;
+            controller.cancelActiveMoves();
+            master.displayClientMessage(new TextComponent("Purple Haze n'a plus d'énergie.").setStyle(Style.EMPTY.applyFormat(ChatFormatting.RED)), true);
+            return;
+        }
+        LivingEntity target = lockedPrey();
+        if (target == null) {
+            return;
+        }
+        if (controller.isMoveActive()) {
+            chase(target);
+        }
+        face(target);
+        if (!controller.isMoveActive() && distanceTo(target) < 2.8D) {
+            controller.setMoveActive(hostilesNear(target, 4.0D) >= 2 ? 2 : 1);
+        }
     }
 
-    @Override
-    public void chargeAttack(boolean isCharging, boolean isBarrage) {
-        if (getMaster() == null) return;
-        controller.tick(isCharging, isBarrage);
-    }
-
-
-
-
-    @Override
-    public void changeTargetingMode() {
-        controller.changeTargetting();
-    }
-
-    @Override
-    public WalkingMoveHandler getWalkingController() {
-        return controller;
-    }
-
-    private void addRage(int incrementRage){
-        Stand.getLazyOptional(master).ifPresent(props -> {
-            int newRage = (Math.max(0, props.getRage() + incrementRage));
-            props.setRage(Math.min(200, newRage));
-        });
-    }
-
-    @Override
-    public boolean attackEntityFrom(DamageSource damageSource, float damage) {
-        if (master == null || damageSource.getTrueSource() == master || damageSource == DamageSource.CACTUS || damageSource == DamageSource.FALL)
-            return false; //Prevents Stands from taking damage they shouldn't, fall damage, cactus damage, etc.
-            addRage((int) (damage * 2));
-
-        master.attackEntityFrom(damageSource, damage * 0.25f);
-
-        return false;
-    }
-
-    @Override
-    public void messageFrame(int message1, Object message2, Object message3){
-        if(message1 == 1){
-            if(!this.world.isRemote()) {
-                Explosion explosion = new Explosion(this.world, master, this.getPosX(), this.getPosY(), this.getPosZ(), 2, true, Explosion.Mode.DESTROY);
-                this.spawnExplosionParticle();
-                world.playSound(null, this.getPosition(), SoundEvents.ENTITY_GENERIC_EXPLODE, SoundCategory.BLOCKS, 1, 1);
-                explosion.doExplosionB(true);
-                Util.spawnParticle(this, 3, this.getPosX(), this.getPosY(), this.getPosZ(), 16, 2, 16, 25);
-
+    private void chase(LivingEntity target) {
+        if (distanceTo(master) > 32.0D) {
+            setPos(master.getX(), master.getY(), master.getZ());
+            prey = null;
+            return;
+        }
+        double distance = distanceTo(target);
+        if (distance > 1.8D) {
+            Vec3 step = target.position().subtract(position());
+            double length = step.length();
+            double speed = Math.min(0.75D, length - 1.4D);
+            if (speed > 0.0D && length > 0.001D) {
+                step = step.scale(speed / length);
+                setPos(getX() + step.x, target.getY(), getZ() + step.z);
             }
         }
     }
 
-    @Override
-    public void onHit(LivingEntity entity, float damage) {
-        entity.addPotionEffect(new EffectInstance(EffectInit.HAZE.get(), 80, (int) Math.ceil(damage / 8) + viralModifier));
-        addRage((int) (damage / 1.2));
+    private void face(LivingEntity target) {
+        lookAt(target, 360.0F, 360.0F);
+        yBodyRot = getYRot();
+        yHeadRot = getYRot();
     }
 
-    @Override
-    public void onCommandGrabEnd(LivingEntity entity){
-
+    private LivingEntity lockedPrey() {
+        if (prey != null && isPrey(prey) && prey.distanceToSqr(master) <= HUNT_RANGE * HUNT_RANGE) {
+            return prey;
+        }
+        prey = findPrey();
+        return prey;
     }
 
-    @Override
-    public void whileCommandGrabbing(LivingEntity entity){
-        //Do nothing
+    private LivingEntity findPrey() {
+        AABB box = master.getBoundingBox().inflate(HUNT_RANGE);
+        LivingEntity nearest = null;
+        double nearestDistance = HUNT_RANGE * HUNT_RANGE;
+        for (Entity entity : level.getEntities(this, box, this::isPrey)) {
+            double distance = entity.distanceToSqr(master);
+            if (distance < nearestDistance) {
+                nearest = (LivingEntity) entity;
+                nearestDistance = distance;
+            }
+        }
+        return nearest;
     }
 
-    @Override
-    public double commandGrabDistance() {
-        return 1.75;
+    private int hostilesNear(LivingEntity center, double radius) {
+        int count = 0;
+        for (Entity entity : level.getEntities(this, center.getBoundingBox().inflate(radius), this::isPrey)) {
+            count++;
+        }
+        return count;
     }
 
-    @Override
-    public int commandGrabDuration() {
-        return 60;
+    private boolean isPrey(Entity entity) {
+        return entity instanceof LivingEntity
+                && entity instanceof Enemy
+                && entity.isAlive()
+                && entity != this
+                && entity != master
+                && !(entity instanceof AbstractStandEntity);
     }
 
-    @Override
-    public String holdingAnimation() {
-        return "holding";
+    private void tickZones() {
+        if (!(level instanceof ServerLevel server)) {
+            return;
+        }
+        Iterator<PoisonZone> iterator = zones.iterator();
+        while (iterator.hasNext()) {
+            PoisonZone zone = iterator.next();
+            zone.ticks--;
+            if (zone.ticks <= 0) {
+                iterator.remove();
+                continue;
+            }
+            showZone(server, zone);
+            if (zone.ticks % 10 == 0) {
+                affectZone(zone, false);
+            }
+        }
+    }
+
+    private void affectZone(PoisonZone zone, boolean burst) {
+        if (!(level instanceof ServerLevel server)) {
+            return;
+        }
+        AABB cloud = new AABB(zone.x, zone.y, zone.z, zone.x, zone.y, zone.z).inflate(ZONE_RADIUS, 2.2D, ZONE_RADIUS);
+        for (LivingEntity living : server.getEntitiesOfClass(LivingEntity.class, cloud)) {
+            if (living == this || living == master || living instanceof AbstractStandEntity) {
+                continue;
+            }
+            living.addEffect(new MobEffectInstance(MobEffects.POISON, 120, 1, false, true));
+            living.hurt(DamageSource.MAGIC, burst ? 4.0F : 2.0F);
+            living.invulnerableTime = 0;
+        }
+        if (burst) {
+            showZone(server, zone);
+        }
+    }
+
+    private void showZone(ServerLevel server, PoisonZone zone) {
+        puff(server, POISON_DUST, zone.x, zone.y + 1.1D, zone.z, 70, ZONE_RADIUS * 0.7D, 1.2D, ZONE_RADIUS * 0.7D);
+        puff(server, ParticleTypes.WITCH, zone.x, zone.y + 1.0D, zone.z, 36, ZONE_RADIUS * 0.65D, 1.0D, ZONE_RADIUS * 0.65D);
+        puff(server, ParticleTypes.DRAGON_BREATH, zone.x, zone.y + 0.25D, zone.z, 20, ZONE_RADIUS * 0.6D, 0.35D, ZONE_RADIUS * 0.6D);
+    }
+
+    private void puff(ServerLevel server, ParticleOptions particle, double x, double y, double z, int count, double spreadX, double spreadY, double spreadZ) {
+        server.sendParticles(particle, x, y, z, count, spreadX, spreadY, spreadZ, 0.01D);
+        if (master instanceof ServerPlayer player) {
+            server.sendParticles(player, particle, true, x, y, z, count, spreadX, spreadY, spreadZ, 0.01D);
+        }
+    }
+
+    private static final class PoisonZone {
+        private final double x;
+        private final double y;
+        private final double z;
+        private int ticks = ZONE_LIFE;
+
+        private PoisonZone(double x, double y, double z) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
     }
 }

@@ -12,33 +12,32 @@ import io.github.halffocused.diamond_is_uncraftable.network.message.server.SSync
 import io.github.halffocused.diamond_is_uncraftable.util.Util;
 import io.github.halffocused.diamond_is_uncraftable.util.movesets.HoveringMoveHandler;
 import io.github.halffocused.diamond_is_uncraftable.util.movesets.MovementAnimationHolder;
-import net.minecraft.entity.*;
-import net.minecraft.entity.ai.attributes.AttributeModifierMap;
-import net.minecraft.entity.ai.attributes.Attributes;
-import net.minecraft.entity.item.FallingBlockEntity;
-import net.minecraft.entity.item.TNTEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.projectile.ArrowEntity;
-import net.minecraft.entity.projectile.ProjectileItemEntity;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.network.IPacket;
-import net.minecraft.network.PacketBuffer;
-import net.minecraft.network.datasync.DataParameter;
-import net.minecraft.network.datasync.DataSerializers;
-import net.minecraft.network.datasync.EntityDataManager;
-import net.minecraft.server.management.PreYggdrasilConverter;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.SoundCategory;
-import net.minecraft.util.SoundEvent;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.vector.Vector3d;
-import net.minecraft.util.text.StringTextComponent;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.players.OldUsersConverter;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.common.registry.IEntityAdditionalSpawnData;
-import net.minecraftforge.fml.network.NetworkHooks;
-import net.minecraftforge.fml.network.PacketDistributor;
+import net.minecraftforge.entity.IEntityAdditionalSpawnData;
+import net.minecraftforge.network.NetworkHooks;
+import net.minecraftforge.network.PacketDistributor;
 import software.bernie.geckolib3.core.IAnimatable;
 import software.bernie.geckolib3.core.PlayState;
 import software.bernie.geckolib3.core.builder.AnimationBuilder;
@@ -54,11 +53,11 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 @SuppressWarnings({"unused", "ConstantConditions"})
-public abstract class AbstractStandEntity extends MobEntity implements IEntityAdditionalSpawnData, IAnimatable {
-    private static final DataParameter<Optional<UUID>> MASTER_UNIQUE_ID = EntityDataManager.createKey(AbstractStandEntity.class, DataSerializers.OPTIONAL_UNIQUE_ID);
+public abstract class AbstractStandEntity extends Mob implements IEntityAdditionalSpawnData, IAnimatable {
+    private static final EntityDataAccessor<Optional<UUID>> MASTER_UNIQUE_ID = SynchedEntityData.defineId(AbstractStandEntity.class, EntityDataSerializers.OPTIONAL_UUID);
     public boolean ability, attackRush;
     public int attackTick, attackTicker;
-    protected PlayerEntity master;
+    protected Player master;
 
     EntityType<AbstractStandEntity> entityType;
 
@@ -80,12 +79,12 @@ public abstract class AbstractStandEntity extends MobEntity implements IEntityAd
     boolean lastIsCharging = false;
     boolean lastIsCrouching = false;
 
-    public AbstractStandEntity(EntityType<? extends MobEntity> type, World worldIn) {
+    public AbstractStandEntity(EntityType<? extends Mob> type, Level worldIn) {
         super(type, worldIn);
     }
 
-    public static AttributeModifierMap.MutableAttribute setCustomAttributes() {
-        return MobEntity.func_233666_p_().createMutableAttribute(Attributes.MAX_HEALTH, 20.0D);
+    public static AttributeSupplier.Builder setCustomAttributes() {
+        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 20.0D);
     }
 
     /**
@@ -98,40 +97,40 @@ public abstract class AbstractStandEntity extends MobEntity implements IEntityAd
     /**
      * @return The Stand's current {@link AbstractStandEntity#master}, also makes sure it isn't <code>null</code>.
      */
-    public PlayerEntity getMaster() { //Don't listen to your IDE, this can be null during a relog.
-        return master == null ? master = world.getPlayerByUuid(getMasterUUID()) : master;
+    public Player getMaster() { //Don't listen to your IDE, this can be null during a relog.
+        return master == null ? master = level.getPlayerByUUID(getMasterUUID()) : master;
     }
 
     /**
      * Sets the Stand's master, should never be <code>null</code> as it would most likely <b>crash</b> the game.
      *
-     * @param master The {@link PlayerEntity} that will be set as the Stand's {@link AbstractStandEntity#master}.
+     * @param master The {@link Player} that will be set as the Stand's {@link AbstractStandEntity#master}.
      */
-    public void setMaster(@Nonnull PlayerEntity master) {
+    public void setMaster(@Nonnull Player master) {
         this.master = master;
     }
 
     /**
-     * @return The {@link UUID} of the Stand's master from it's {@link EntityDataManager}.
+     * @return The {@link UUID} of the Stand's master from it's {@link SynchedEntityData}.
      */
     public UUID getMasterUUID() {
-        return dataManager.get(MASTER_UNIQUE_ID).orElse(null);
+        return entityData.get(MASTER_UNIQUE_ID).orElse(null);
     }
 
     /**
-     * Sets the Stand's master's {@link UUID} to the {@link EntityDataManager}.
+     * Sets the Stand's master's {@link UUID} to the {@link SynchedEntityData}.
      *
      * @param masterUUID The {@link UUID} that will be set as the Stand's {@link AbstractStandEntity#MASTER_UNIQUE_ID}
      */
     public void setMasterUUID(@Nullable UUID masterUUID) {
-        dataManager.set(MASTER_UNIQUE_ID, Optional.ofNullable(masterUUID));
+        entityData.set(MASTER_UNIQUE_ID, Optional.ofNullable(masterUUID));
     }
 
     /**
      * Plays the Stand's {@link AbstractStandEntity#getSpawnSound()}.
      */
     public void playSpawnSound() {
-        world.playSound(null, master.getPosition(), getSpawnSound(), SoundCategory.NEUTRAL, 1, 1);
+        level.playSound(null, master.blockPosition(), getSpawnSound(), SoundSource.NEUTRAL, 1, 1);
     }
 
     /**
@@ -141,9 +140,9 @@ public abstract class AbstractStandEntity extends MobEntity implements IEntityAd
         if (this.master == null) return;
 
             double standSpacing = -1.5;
-            Vector3d position = Util.rotationVectorIgnoreY(master).mul(standSpacing, standSpacing, -1.75).add(master.getPositionVec());
-            position = position.mul(1, 0, 1);
-            setPosition(position.x, master.getPosY() + 0.45, position.z);
+            Vec3 position = Util.rotationVectorIgnoreY(master).multiply(standSpacing, standSpacing, -1.75).add(master.position());
+            position = position.multiply(1, 0, 1);
+            setPos(position.x, master.getY() + 0.45, position.z);
 
     }
 
@@ -151,26 +150,26 @@ public abstract class AbstractStandEntity extends MobEntity implements IEntityAd
      * Makes the Stand dodge oncoming attacks, such as TNT, arrows and falling blocks.
      */
     private void dodgeAttacks() {
-        if (world.isRemote) return;
-        world.getServer().getWorld(world.getDimensionKey()).getEntities()
-                .filter(entity -> entity instanceof TNTEntity || entity instanceof ArrowEntity || entity instanceof FallingBlockEntity || entity instanceof ProjectileItemEntity)
-                .filter(entity -> entity.getDistance(master) <= Math.PI * 8)
+        if (level.isClientSide) return;
+        java.util.stream.StreamSupport.stream(level.getServer().getLevel(level.dimension()).getAllEntities().spliterator(), false)
+                .filter(entity -> entity instanceof PrimedTnt || entity instanceof Arrow || entity instanceof FallingBlockEntity || entity instanceof ThrowableItemProjectile)
+                .filter(entity -> entity.distanceTo(master) <= Math.PI * 8)
                 .forEach(entity -> {
-                    double distanceX = getPosX() - entity.getPosX();
-                    double distanceY = getPosY() - entity.getPosY();
-                    double distanceZ = getPosZ() - entity.getPosZ();
+                    double distanceX = getX() - entity.getX();
+                    double distanceY = getY() - entity.getY();
+                    double distanceZ = getZ() - entity.getZ();
                     if (distanceX > 0)
-                        moveForward -= 0.3;
+                        zza -= 0.3;
                     else if (distanceX < 0)
-                        moveForward += 0.3;
+                        zza += 0.3;
                     if (distanceY > 0)
-                        moveVertical -= 0.3;
+                        yya -= 0.3;
                     else if (distanceY < 0)
-                        moveVertical += 0.3;
+                        yya += 0.3;
                     if (distanceZ > 0)
-                        moveStrafing -= 0.3;
+                        xxa -= 0.3;
                     else if (distanceZ < 0)
-                        moveStrafing += 0.3;
+                        xxa += 0.3;
                 });
     }
 
@@ -181,27 +180,27 @@ public abstract class AbstractStandEntity extends MobEntity implements IEntityAd
     public void tick() {
         super.tick(); //Queues the tick method to run, code in tick() method won't run if removed.
         fallDistance = 0; //Mutes that god forsaken fall sound, not even overriding the playFallSound method helps without this.
-        if (!world.isRemote && getMaster() != null) { //Calls getMaster to set the master to a @Nonnull value.
+        if (!level.isClientSide && getMaster() != null) { //Calls getMaster to set the master to a @Nonnull value.
 
             stopRiding();
 
             if (!master.isAlive()) {
                 MinecraftForge.EVENT_BUS.post(new StandEvent.MasterDeathEvent(master, this));
-                remove();
+                discard();
             }
-            if (master.isSpectator()) remove();
+            if (master.isSpectator()) discard();
             MinecraftForge.EVENT_BUS.post(new StandEvent.StandTickEvent(master, this)); //Fired after all death checks are passed to avoid confusion.
 
             Stand.getLazyOptional(master).ifPresent(props -> {
                 if (!props.getStandOn()) {
                     MinecraftForge.EVENT_BUS.post(new StandEvent.StandUnsummonedEvent(master, this));
-                    remove();
+                    discard();
                 }
             });
             StandEffects.getLazyOptional(this).ifPresent(props -> {
                 if (props.isThreeFreeze()) {
-                    master.setMotion(0, getMotion().getY(), 0);
-                    master.velocityChanged = true;
+                    master.setDeltaMovement(0, getDeltaMovement().y, 0);
+                    master.hasImpulse = true;
                 }
             });
             if(getController() != null) { //Literally never happens other than in development when making abilities before attacks.
@@ -218,13 +217,13 @@ public abstract class AbstractStandEntity extends MobEntity implements IEntityAd
      * @return Always returns <code>false</code> to prevent the Stand from taking damage, and because I'm paranoid.
      */
     @Override
-    public boolean attackEntityFrom(DamageSource damageSource, float damage) {
-        if (master == null || damageSource.getTrueSource() == master || damageSource == DamageSource.CACTUS || damageSource == DamageSource.FALL || Util.isTimeStoppedForEntity(master))
+    public boolean hurt(DamageSource damageSource, float damage) {
+        if (master == null || damageSource.getEntity() == master || damageSource == DamageSource.CACTUS || damageSource == DamageSource.FALL || Util.isTimeStoppedForEntity(master))
             return false; //Prevents Stands from taking damage they shouldn't, fall damage, cactus damage, etc.
 
         Stand.getLazyOptional(master).ifPresent(stand -> {
             if(!stand.getExperiencingTimeStop() && !stand.getExperiencingTimeSkip()) {
-                master.attackEntityFrom(damageSource, damage * getDamageSharingPercentage());
+                master.hurt(damageSource, damage * getDamageSharingPercentage());
             }
         });
 
@@ -237,9 +236,9 @@ public abstract class AbstractStandEntity extends MobEntity implements IEntityAd
      * @param entityIn The {@link Entity} being collided with.
      */
     @Override
-    public void applyEntityCollision(Entity entityIn) {
+    public void push(Entity entityIn) {
         if (entityIn instanceof AbstractStandEntity || entityIn instanceof AbstractStandAttackEntity)
-            super.applyEntityCollision(entityIn);
+            super.push(entityIn);
     }
 
     /**
@@ -249,10 +248,10 @@ public abstract class AbstractStandEntity extends MobEntity implements IEntityAd
     public void onAddedToWorld() {
         super.onAddedToWorld();
         if (MinecraftForge.EVENT_BUS.post(new StandEvent.StandSummonedEvent(master, this)))
-            remove(); //Removes the Stand if the Stand summon event is cancelled.
-        if (!world.isRemote && master != null) {
-            DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> this), new SSyncStandMasterPacket(getEntityId(), master.getEntityId()));
-            Stand.getLazyOptional(master).ifPresent(props -> props.setPlayerStand(getEntityId())); //Sets the Stand's Entity#getEntityID to the player's capability.
+            discard(); //Removes the Stand if the Stand summon event is cancelled.
+        if (!level.isClientSide && master != null) {
+            DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> this), new SSyncStandMasterPacket(getId(), master.getId()));
+            Stand.getLazyOptional(master).ifPresent(props -> props.setPlayerStand(getId())); //Sets the Stand's Entity#getEntityID to the player's capability.
         }
     }
 
@@ -265,7 +264,7 @@ public abstract class AbstractStandEntity extends MobEntity implements IEntityAd
         MinecraftForge.EVENT_BUS.post(new StandEvent.StandRemovedEvent(master, this));
         if (master != null)
             Stand.getLazyOptional(master).ifPresent(props -> props.setPlayerStand(0)); //Resets the Stand#getPlayerStand for easier null checks.
-        master.sendStatusMessage(new StringTextComponent(""), true); //Clear the action bar.
+        master.displayClientMessage(new TextComponent(""), true); //Clear the action bar.
     }
 
     /**
@@ -275,7 +274,7 @@ public abstract class AbstractStandEntity extends MobEntity implements IEntityAd
      * @return Whether or not the Stand should despawn.
      */
     @Override
-    public boolean canDespawn(double distanceToClosestPlayer) {
+    public boolean removeWhenFarAway(double distanceToClosestPlayer) {
         return false;
     }
 
@@ -285,41 +284,36 @@ public abstract class AbstractStandEntity extends MobEntity implements IEntityAd
      * @return Whether the entity should render as on fire.
      */
     @Override
-    public boolean canRenderOnFire() {
+    public boolean displayFireAnimation() {
         return false;
     }
 
     @Override
-    public boolean isAIDisabled() {
+    public boolean isNoAi() {
         return false;
     }
 
     @Override
-    public boolean isEntityInsideOpaqueBlock() {
+    public boolean isInWall() {
         return false;
     }
 
     @Override
-    public boolean canBeCollidedWith() {
+    public boolean isPickable() {
         return false;
     }
 
     @Override
-    protected AxisAlignedBB getBoundingBox(Pose pose) {
-        return new AxisAlignedBB(0, 0, 0, 0, 0, 0);
-    }
-
-    @Override
-    protected void collideWithEntity(Entity entity) {
+    protected void doPush(Entity entity) {
         if (entity instanceof AbstractStandEntity || entity instanceof AbstractStandAttackEntity)
-            applyEntityCollision(entity);
+            push(entity);
     }
 
     /**
      * Mutes the annoying fall sound.
      */
     @Override
-    protected void playFallSound() {
+    protected void playBlockFallSound() {
     }
 
     /**
@@ -339,57 +333,57 @@ public abstract class AbstractStandEntity extends MobEntity implements IEntityAd
 
 
     /**
-     * Writes data from the server to a {@link PacketBuffer}.
+     * Writes data from the server to a {@link FriendlyByteBuf}.
      *
-     * @param buffer The {@link PacketBuffer} to write to.
+     * @param buffer The {@link FriendlyByteBuf} to write to.
      */
     @Override
-    public void writeSpawnData(PacketBuffer buffer) {
-        buffer.writeInt(getMaster() == null ? -1 : master.getEntityId());
+    public void writeSpawnData(FriendlyByteBuf buffer) {
+        buffer.writeInt(getMaster() == null ? -1 : master.getId());
     }
 
     /**
-     * Reads the data written to the {@link PacketBuffer} by the server from the client, syncing that data to the client.
+     * Reads the data written to the {@link FriendlyByteBuf} by the server from the client, syncing that data to the client.
      *
-     * @param additionalData The {@link PacketBuffer} to read from.
+     * @param additionalData The {@link FriendlyByteBuf} to read from.
      */
     @Override
-    public void readSpawnData(PacketBuffer additionalData) {
-        Entity entity = world.getEntityByID(additionalData.readInt());
-        if (entity instanceof PlayerEntity)
-            setMaster((PlayerEntity) entity);
+    public void readSpawnData(FriendlyByteBuf additionalData) {
+        Entity entity = level.getEntity(additionalData.readInt());
+        if (entity instanceof Player)
+            setMaster((Player) entity);
     }
 
     /**
-     * Registers the Stand's master's UUID to the {@link EntityDataManager}.
+     * Registers the Stand's master's UUID to the {@link SynchedEntityData}.
      */
     @Override
-    protected void registerData() {
-        super.registerData();
-        dataManager.register(MASTER_UNIQUE_ID, Optional.empty());
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(MASTER_UNIQUE_ID, Optional.<java.util.UUID>empty());
     }
 
     /**
-     * Writes the Stand's master's UUID to the {@link CompoundNBT} for future use.
+     * Writes the Stand's master's UUID to the {@link CompoundTag} for future use.
      */
     @Override
-    public void writeAdditional(CompoundNBT compoundNBT) {
-        super.writeAdditional(compoundNBT);
+    public void addAdditionalSaveData(CompoundTag compoundNBT) {
+        super.addAdditionalSaveData(compoundNBT);
         if (getMasterUUID() != null)
-            compoundNBT.putUniqueId("MasterUUID", getMasterUUID());
+            compoundNBT.putUUID("MasterUUID", getMasterUUID());
     }
 
     /**
-     * Sets the Stand's master to the one written to the {@link CompoundNBT}.
+     * Sets the Stand's master to the one written to the {@link CompoundTag}.
      */
     @Override
-    public void readAdditional(CompoundNBT compoundNBT) {
-        super.readAdditional(compoundNBT);
+    public void readAdditionalSaveData(CompoundTag compoundNBT) {
+        super.readAdditionalSaveData(compoundNBT);
         UUID id;
         if (compoundNBT.contains("MasterUUID"))
-            id = compoundNBT.getUniqueId("MasterUUID");
+            id = compoundNBT.getUUID("MasterUUID");
         else
-            id = PreYggdrasilConverter.convertMobOwnerIfNeeded(getServer(), compoundNBT.getUniqueId("MasterUUID").toString());
+            id = compoundNBT.getUUID("MasterUUID");
 
         if (id != null)
             setMasterUUID(id);
@@ -399,7 +393,7 @@ public abstract class AbstractStandEntity extends MobEntity implements IEntityAd
      * Very important for custom entities, if not implemented the game can crash with a {@link NullPointerException} and/or the entity won't render.
      */
     @Override
-    public IPacket<?> createSpawnPacket() {
+    public Packet<?> getAddEntityPacket() {
         return NetworkHooks.getEntitySpawningPacket(this);
     }
 
@@ -414,7 +408,7 @@ public abstract class AbstractStandEntity extends MobEntity implements IEntityAd
 
     private <E extends IAnimatable> PlayState predicate(AnimationEvent<E> event)
     {
-        if(world.isRemote) {
+        if (level.isClientSide && currentAnimation != null) {
             event.getController().setAnimation(new AnimationBuilder().addAnimation(currentAnimation, animationLooping));
         }
         return PlayState.CONTINUE;
@@ -445,10 +439,10 @@ public abstract class AbstractStandEntity extends MobEntity implements IEntityAd
 
     public void goToAttackPosition(double distanceIn){
 
-        Vector3d position = master.getLookVec().mul(distanceIn, distanceIn, distanceIn).add(master.getPositionVec());
-        for (double i = position.getY() - 0.5; world.getBlockState(new BlockPos(position.getX(), i, position.getZ())).isSolid(); i++)
+        Vec3 position = master.getLookAngle().multiply(distanceIn, distanceIn, distanceIn).add(master.position());
+        for (double i = position.y - 0.5; level.getBlockState(new BlockPos(position.x, i, position.z)).getMaterial().isSolid(); i++)
             position = position.add(0, 0.5, 0);
-        setPositionAndUpdate(position.getX(), position.getY() + 0.75, position.getZ());
+        teleportTo(position.x, position.y + 0.75, position.z);
 
         Stand.getLazyOptional(master).ifPresent(props -> {
             props.setPreventUnsummon(true);
@@ -512,7 +506,7 @@ public abstract class AbstractStandEntity extends MobEntity implements IEntityAd
 
         AtomicBoolean state = new AtomicBoolean(false);
 
-        if(!world.isRemote) {
+        if(!level.isClientSide) {
             Stand.getLazyOptional(getMaster()).ifPresent(stand -> {
 
                 if (stand.getCurrentStandEnergy() >= amount && ((getController().isActionable()) || ignoreActionability)) {
@@ -532,7 +526,7 @@ public abstract class AbstractStandEntity extends MobEntity implements IEntityAd
      * @param amount How much energy to remove
      */
     public void penalizeEnergy(double amount){
-        if(!world.isRemote) {
+        if(!level.isClientSide) {
             Stand.getLazyOptional(getMaster()).ifPresent(stand -> {
                 stand.setCurrentStandEnergy(Math.max(0, stand.getCurrentStandEnergy() - amount));
                 stand.setEnergyCooldown(20);
@@ -557,7 +551,7 @@ public abstract class AbstractStandEntity extends MobEntity implements IEntityAd
      * @param amount The amount of energy to add.
      */
     public void addEnergy(double amount){
-        if(!world.isRemote()) {
+        if(!level.isClientSide()) {
             Stand.getLazyOptional(getMaster()).ifPresent(stand -> {
                 stand.setCurrentStandEnergy(Math.min(stand.getMaxStandEnergy(), stand.getCurrentStandEnergy() + amount));
             });

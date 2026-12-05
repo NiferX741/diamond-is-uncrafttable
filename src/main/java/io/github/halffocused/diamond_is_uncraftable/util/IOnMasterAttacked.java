@@ -1,6 +1,6 @@
 package io.github.halffocused.diamond_is_uncraftable.util;
 
-import net.minecraft.entity.Entity;
+import net.minecraft.world.entity.Entity;
 
 public interface IOnMasterAttacked {
     void onMasterAttacked(Entity damager, float damage);

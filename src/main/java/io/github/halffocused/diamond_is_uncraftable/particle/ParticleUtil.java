@@ -12,8 +12,8 @@ public class ParticleUtil {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void registerParticles(ParticleFactoryRegisterEvent event){
-        Minecraft.getInstance().particles.registerFactory(ParticleList.MENACING_PARTICLE.get(), MenacingParticle.Factory::new);
-        Minecraft.getInstance().particles.registerFactory(ParticleList.ZIPPER.get(), ZipperParticle.Factory::new);
+        Minecraft.getInstance().particleEngine.register(ParticleList.MENACING_PARTICLE.get(), MenacingParticle.Factory::new);
+        Minecraft.getInstance().particleEngine.register(ParticleList.ZIPPER.get(), ZipperParticle.Factory::new);
     }
 
 }

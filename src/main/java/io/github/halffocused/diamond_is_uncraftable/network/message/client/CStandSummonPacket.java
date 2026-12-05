@@ -9,24 +9,25 @@ import io.github.halffocused.diamond_is_uncraftable.network.message.IMessage;
 import io.github.halffocused.diamond_is_uncraftable.network.message.server.SSyncStandMasterPacket;
 import io.github.halffocused.diamond_is_uncraftable.util.Util;
 import io.github.halffocused.diamond_is_uncraftable.util.globalabilities.BitesTheDustHelper;
-import net.minecraft.entity.player.ServerPlayerEntity;
-import net.minecraft.network.PacketBuffer;
-import net.minecraft.util.math.vector.Vector3d;
-import net.minecraftforge.fml.network.NetworkDirection;
-import net.minecraftforge.fml.network.NetworkEvent;
-import net.minecraftforge.fml.network.PacketDistributor;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkEvent;
+import net.minecraftforge.network.PacketDistributor;
 
-import java.util.Collections;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 
 public class CStandSummonPacket implements IMessage<CStandSummonPacket> {
     @Override
-    public void encode(CStandSummonPacket message, PacketBuffer buffer) {
+    public void encode(CStandSummonPacket message, FriendlyByteBuf buffer) {
     }
 
     @Override
-    public CStandSummonPacket decode(PacketBuffer buffer) {
+    public CStandSummonPacket decode(FriendlyByteBuf buffer) {
         return new CStandSummonPacket();
     }
 
@@ -34,9 +35,9 @@ public class CStandSummonPacket implements IMessage<CStandSummonPacket> {
     public void handle(CStandSummonPacket message, Supplier<NetworkEvent.Context> ctx) {
         if (ctx.get().getDirection() == NetworkDirection.PLAY_TO_SERVER) {
             ctx.get().enqueueWork(() -> {
-                ServerPlayerEntity sender = ctx.get().getSender();
+                ServerPlayer sender = ctx.get().getSender();
                 if (sender == null || sender.isSpectator()) return;
-                if (!sender.world.isRemote) {
+                if (!sender.level.isClientSide) {
                     Stand.getLazyOptional(sender).ifPresent(stand -> {
 
                         boolean wasUnsummonPrevented = false;
@@ -55,17 +56,16 @@ public class CStandSummonPacket implements IMessage<CStandSummonPacket> {
 
                         if (stand.getStandOn() && !wasUnsummonPrevented) {
                             if (stand.getStandID() != 0) {
-                                AbstractStandEntity standEntity = Util.StandID.getStandByID(stand.getStandID(), sender.world);
-                                if (Collections.frequency(sender.getServerWorld().getEntities().collect(Collectors.toList()), standEntity) > 0)
-                                    return;
-                                Vector3d position = sender.getLookVec().mul(0.5, 1, 0.5).add(sender.getPositionVec()).add(0, 0.5, 0);
-                                standEntity.setLocationAndAngles(position.getX(), position.getY(), position.getZ(), sender.rotationYaw, sender.rotationPitch);
+                                removeStands(sender);
+                                AbstractStandEntity standEntity = Util.StandID.getStandByID(stand.getStandID(), sender.level);
+                                Vec3 position = sender.getLookAngle().multiply(0.5, 1, 0.5).add(sender.position()).add(0, 0.5, 0);
+                                standEntity.moveTo(position.x, position.y, position.z, sender.getYRot(), sender.getXRot());
                                 standEntity.setMaster(sender);
-                                standEntity.setMasterUUID(sender.getUniqueID());
+                                standEntity.setMasterUUID(sender.getUUID());
                                 if (DiamondIsUncraftableConfig.CLIENT.playStandSpawnSounds.get())
                                     standEntity.playSpawnSound();
-                                DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> sender), new SSyncStandMasterPacket(standEntity.getEntityId(), sender.getEntityId()));
-                                sender.world.addEntity(standEntity);
+                                DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> sender), new SSyncStandMasterPacket(standEntity.getId(), sender.getId()));
+                                sender.level.addFreshEntity(standEntity);
                                 if(standEntity instanceof KillerQueenBitesTheDustEntity){
                                     if(BitesTheDustHelper.bitesTheDustActive && BitesTheDustHelper.bitesTheDustPlayer.equals(sender)
                                     ){
@@ -73,12 +73,26 @@ public class CStandSummonPacket implements IMessage<CStandSummonPacket> {
                                     }
                                 }
                             }
-                        } else
+                        } else {
+                            if (!stand.getStandOn()) {
+                                removeStands(sender);
+                            }
                             stand.setAct(0);
+                        }
                     });
                 }
             });
         }
         ctx.get().setPacketHandled(true);
+    }
+
+    private static void removeStands(ServerPlayer player) {
+        List<Entity> existing = new ArrayList<>();
+        for (Entity entity : player.getLevel().getAllEntities()) {
+            if (entity instanceof AbstractStandEntity stand && player.equals(stand.getMaster())) {
+                existing.add(entity);
+            }
+        }
+        existing.forEach(Entity::discard);
     }
 }

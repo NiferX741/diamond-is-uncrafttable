@@ -1,34 +1,26 @@
-buildscript {
-    repositories {
-        maven { url = 'https://files.minecraftforge.net/maven' }
-        jcenter()
-        mavenCentral()
-    }
-    dependencies {
-        classpath group: 'net.minecraftforge.gradle', name: 'ForgeGradle', version: '3.+', changing: true
-    }
+plugins {
+    id 'eclipse'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '5.1.+'
 }
-apply plugin: 'net.minecraftforge.gradle'
-apply plugin: 'eclipse'
-apply plugin: 'maven-publish'
 
-version = "1.16.5-0.0.6.0"
-group = 'io.github.halffocused.Diamond_is_Uncraftable'
+version = '1.18.2-0.0.6.0'
+group = 'io.github.halffocused.diamond_is_uncraftable'
 archivesBaseName = 'DiamondIsUncraftable'
 
-sourceCompatibility = targetCompatibility = compileJava.sourceCompatibility = compileJava.targetCompatibility = '1.8'
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 minecraft {
-    mappings channel: 'snapshot', version: '20210309-1.16.5'
+    mappings channel: 'official', version: '1.18.2'
     accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
 
     runs {
         client {
             workingDirectory project.file('run')
-            property 'forge.logging.markers', 'SCAN,REGISTRIES,REGISTRYDUMP'
+            property 'forge.logging.markers', 'REGISTRIES'
             property 'forge.logging.console.level', 'debug'
             mods {
-                examplemod {
+                diamond_is_uncraftable {
                     source sourceSets.main
                 }
             }
@@ -36,22 +28,10 @@ minecraft {
 
         server {
             workingDirectory project.file('run')
-            property 'forge.logging.markers', 'SCAN,REGISTRIES,REGISTRYDUMP'
+            property 'forge.logging.markers', 'REGISTRIES'
             property 'forge.logging.console.level', 'debug'
             mods {
-                examplemod {
-                    source sourceSets.main
-                }
-            }
-        }
-
-        data {
-            workingDirectory project.file('run')
-            property 'forge.logging.markers', 'SCAN,REGISTRIES,REGISTRYDUMP'
-            property 'forge.logging.console.level', 'debug'
-            args '--mod', 'examplemod', '--all', '--output', file('src/generated/resources/')
-            mods {
-                examplemod {
+                diamond_is_uncraftable {
                     source sourceSets.main
                 }
             }
@@ -59,41 +39,44 @@ minecraft {
     }
 }
 
-dependencies {
-    minecraft 'net.minecraftforge:forge:1.16.5-36.2.34'
-    compileOnly "com.google.code.findbugs:jsr305:3.0.2"
-    implementation fg.deobf('software.bernie.geckolib:geckolib-forge-1.16.5:3.0.92')
+repositories {
+    maven { url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/' }
 }
 
-repositories{
-    maven { url 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/' }
+jarJar.enable()
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.18.2-40.2.21'
+    implementation fg.deobf('software.bernie.geckolib:geckolib-forge-1.18:3.0.57')
+
+    jarJar(group: 'software.bernie.geckolib', name: 'geckolib-forge-1.18', version: '3.0.57') {
+        transitive = false
+        jarJar.ranged(it, '[3.0.57,)')
+    }
 }
 
 jar {
+    archiveClassifier.set('slim')
     manifest {
         attributes([
-                "Specification-Title"     : "diamond_is_uncraftable",
-                "Specification-Vendor"    : "halffocused",
-                "Specification-Version"   : "0.1",
-                "Implementation-Title"    : project.name,
-                "Implementation-Version"  : "${version}",
-                "Implementation-Vendor"   : "halffocused",
-                "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
+                'Specification-Title'     : 'diamond_is_uncraftable',
+                'Specification-Vendor'    : 'halffocused',
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.jar.archiveVersion,
+                'Implementation-Vendor'   : 'halffocused',
+                'Implementation-Timestamp': new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
         ])
     }
 }
 
 jar.finalizedBy('reobfJar')
 
-publishing {
-    publications {
-        mavenJava(MavenPublication) {
-            artifact jar
-        }
-    }
-    repositories {
-        maven {
-            url "file:///${project.projectDir}/mcmodsrepo"
-        }
-    }
+tasks.named('jarJar') {
+    archiveClassifier.set('')
+    finalizedBy('reobfJarJar')
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs += ['-Xmaxerrs', '2000']
 }

@@ -1,6 +1,6 @@
 package io.github.halffocused.diamond_is_uncraftable.util;
 
-import net.minecraft.entity.LivingEntity;
+import net.minecraft.world.entity.LivingEntity;
 
 /**
  * Applied to an {@link io.github.halffocused.diamond_is_uncraftable.entity.stand.AbstractStandEntity}, indicates that it uses a 'command grab' of some kind (King Crimson execute, Purple Haze throw, etc).

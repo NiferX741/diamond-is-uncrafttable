@@ -1,6 +1,6 @@
 package io.github.halffocused.diamond_is_uncraftable.util;
 
-import net.minecraft.crash.CrashReport;
+import net.minecraft.CrashReport;
 
 public class TruthException extends RuntimeException {
     private final CrashReport crashReport;
@@ -14,10 +14,10 @@ public class TruthException extends RuntimeException {
     }
 
     public Throwable getCause() {
-        return this.crashReport.getCrashCause();
+        return this.crashReport.getException();
     }
 
     public String getMessage() {
-        return this.crashReport.getDescription();
+        return this.crashReport.getTitle();
     }
 }

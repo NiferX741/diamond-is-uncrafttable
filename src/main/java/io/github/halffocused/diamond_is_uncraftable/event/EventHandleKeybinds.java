@@ -16,40 +16,40 @@ import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
 public class EventHandleKeybinds {
     @SubscribeEvent
     public static void onInput(TickEvent.ClientTickEvent event) { //It's recommended to use ClientTickEvent instead of any of the input events.
-        if (event.phase != TickEvent.Phase.END || !Minecraft.getInstance().isGameFocused()) return;
+        if (event.phase != TickEvent.Phase.END || !Minecraft.getInstance().isWindowActive()) return;
         Minecraft mc = Minecraft.getInstance();
 
         if (mc.player != null) {
-            if (KeyInit.SPAWN_STAND.isPressed())
+            if (KeyInit.SPAWN_STAND.consumeClick())
                 DiamondIsUncraftable.INSTANCE.sendToServer(new CStandSummonPacket());
 
-            if(KeyInit.SWITCH_TARGETING.isPressed())
+            if(KeyInit.SWITCH_TARGETING.isDown())
                 DiamondIsUncraftable.INSTANCE.sendToServer(new CWalkingStandTargetPacket());
 
-            if (KeyInit.TOGGLE_ABILITY.isPressed())
+            if (KeyInit.TOGGLE_ABILITY.isDown())
                 DiamondIsUncraftable.INSTANCE.sendToServer(new CToggleAbilityPacket());
 
-            DiamondIsUncraftable.INSTANCE.sendToServer(new CChargeAttackPacket(mc.gameSettings.keyBindAttack.isKeyDown(), mc.player.isCrouching()));
+            DiamondIsUncraftable.INSTANCE.sendToServer(new CChargeAttackPacket(mc.options.keyAttack.isDown(), mc.player.isCrouching()));
 
 
             Stand.getLazyOptional(mc.player).ifPresent(props -> {
                 if (props.hasAct())
-                    if (KeyInit.SWITCH_ACT.isPressed())
+                    if (KeyInit.SWITCH_ACT.isDown())
                         DiamondIsUncraftable.INSTANCE.sendToServer(new CSwitchStandActPacket());
 
-                    if (KeyInit.ABILITY1.isPressed())
+                    if (KeyInit.ABILITY1.isDown())
                         DiamondIsUncraftable.INSTANCE.sendToServer(new CSyncStandAbilitiesPacket((byte) 1));
-                    if (KeyInit.ABILITY2.isPressed())
+                    if (KeyInit.ABILITY2.isDown())
                         DiamondIsUncraftable.INSTANCE.sendToServer(new CSyncStandAbilitiesPacket((byte) 2));
-                    if (KeyInit.ABILITY3.isPressed())
+                    if (KeyInit.ABILITY3.isDown())
                         DiamondIsUncraftable.INSTANCE.sendToServer(new CSyncStandAbilitiesPacket((byte) 3));
 
                 if (props.getStandOn()) {
-                    if (mc.gameSettings.keyBindBack.isKeyDown()) {
+                    if (mc.options.keyDown.isDown()) {
                         DiamondIsUncraftable.INSTANCE.sendToServer(new CStandMasterMovementPacket(CStandMasterMovementPacket.Direction.BACKWARDS));
-                    }else if (mc.gameSettings.keyBindRight.isKeyDown()) {
+                    }else if (mc.options.keyRight.isDown()) {
                         DiamondIsUncraftable.INSTANCE.sendToServer(new CStandMasterMovementPacket(CStandMasterMovementPacket.Direction.RIGHT));
-                    }else if (mc.gameSettings.keyBindLeft.isKeyDown()) {
+                    }else if (mc.options.keyLeft.isDown()) {
                         DiamondIsUncraftable.INSTANCE.sendToServer(new CStandMasterMovementPacket(CStandMasterMovementPacket.Direction.LEFT));
                     }else{
                         DiamondIsUncraftable.INSTANCE.sendToServer(new CStandMasterMovementPacket(CStandMasterMovementPacket.Direction.NOT_MOVING));

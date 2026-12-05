@@ -1,0 +1,6 @@
+{
+  "parent": "diamond_is_uncraftable:block/rokakaka_cross",
+  "textures": {
+    "bush": "diamond_is_uncraftable:block/rokakaka_bush_top_berries"
+  }
+}

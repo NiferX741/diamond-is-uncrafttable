@@ -5,18 +5,18 @@ import io.github.halffocused.diamond_is_uncraftable.client.entity.model.KingCrim
 import io.github.halffocused.diamond_is_uncraftable.client.entity.model.TheWorldModel;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.KingCrimsonEntity;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.TheWorldEntity;
-import net.minecraft.client.renderer.entity.EntityRendererManager;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.ResourceLocation;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.resources.ResourceLocation;
 import software.bernie.geckolib3.renderers.geo.GeoEntityRenderer;
 
 public class KingCrimsonRenderer extends GeoEntityRenderer<KingCrimsonEntity> {
-    public KingCrimsonRenderer(EntityRendererManager renderManager) {
+    public KingCrimsonRenderer(EntityRendererProvider.Context renderManager) {
         super(renderManager, new KingCrimsonModel());
     }
 
     @Override
-    public ResourceLocation getEntityTexture(KingCrimsonEntity entity) {
+    public ResourceLocation getTextureLocation(KingCrimsonEntity entity) {
         return new ResourceLocation(DiamondIsUncraftable.MOD_ID, "textures/stands/king_crimson.png");
     }
 }

@@ -1,19 +1,19 @@
 package io.github.halffocused.diamond_is_uncraftable.capability;
 
-import net.minecraft.entity.Entity;
+import net.minecraft.world.entity.Entity;
 
 import java.util.Map;
 
 public interface ITimestop {
     Entity getEntity();
 
-    double getPosX();
+    double getX();
 
-    double getPosY();
+    double getY();
 
-    double getPosZ();
+    double getZ();
 
-    void setPosition(double posX, double posY, double posZ);
+    void setPos(double posX, double posY, double posZ);
 
     double getMotionX();
 
@@ -21,15 +21,15 @@ public interface ITimestop {
 
     double getMotionZ();
 
-    void setMotion(double motionX, double motionY, double motionZ);
+    void setDeltaMovement(double motionX, double motionY, double motionZ);
 
     float getRotationYaw();
 
     float getRotationPitch();
 
-    float getRotationYawHead();
+    float getYHeadRot();
 
-    void setRotation(float rotationYaw, float rotationPitch, float rotationYawHead);
+    void setRot(float rotationYaw, float rotationPitch, float rotationYawHead);
 
     float getFallDistance();
 

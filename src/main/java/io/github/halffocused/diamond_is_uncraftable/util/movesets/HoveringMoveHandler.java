@@ -6,12 +6,12 @@ import io.github.halffocused.diamond_is_uncraftable.entity.stand.AbstractStandEn
 import io.github.halffocused.diamond_is_uncraftable.network.message.server.SAnimatePacket;
 import io.github.halffocused.diamond_is_uncraftable.util.*;
 import io.github.halffocused.diamond_is_uncraftable.util.globalabilities.TimestopHelper;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.text.StringTextComponent;
-import net.minecraft.util.text.Style;
-import net.minecraft.util.text.TextComponent;
-import net.minecraft.util.text.TextFormatting;
-import net.minecraftforge.fml.network.PacketDistributor;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.ChatFormatting;
+import net.minecraftforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 
@@ -66,7 +66,7 @@ public class HoveringMoveHandler {
     }
 
     public void tick(boolean attackKeyDown, boolean specialKeyDown){
-        if(stand.world.isRemote){return;}
+        if(stand.level.isClientSide){return;}
         Stand.getLazyOptional(stand.getMaster()).ifPresent(props -> {
 
             if(Util.isTimeStoppedForEntity(stand.getMaster()) || props.getExperiencingTimeSkip()){
@@ -110,18 +110,21 @@ public class HoveringMoveHandler {
                 stand.goToAttackPosition(getActiveMove().getRepositionDistance());
                 standHasAttackPosition = true;
             }else if(getActiveMove().getRepositionDistance() == RepositionConstants.MASTER_POSITION){
-                stand.setPosition(stand.getMaster().getPosX(), stand.getMaster().getPosY(), stand.getMaster().getPosZ());
-                stand.setRotationYawHead(stand.getMaster().rotationYawHead);
-                stand.setRotation(stand.getMaster().rotationYaw, stand.getMaster().rotationPitch);
+                stand.setPos(stand.getMaster().getX(), stand.getMaster().getY(), stand.getMaster().getZ());
+                stand.setYHeadRot(stand.getMaster().yHeadRot);
+                stand.setYRot(stand.getMaster().getYRot());
+                stand.setXRot(stand.getMaster().getXRot());
             }else if(getActiveMove().getRepositionDistance() == RepositionConstants.IDLE_POSITION){
                 stand.followMaster();
-                stand.setRotationYawHead(stand.getMaster().rotationYawHead);
-                stand.setRotation(stand.getMaster().rotationYaw, stand.getMaster().rotationPitch);
+                stand.setYHeadRot(stand.getMaster().yHeadRot);
+                stand.setYRot(stand.getMaster().getYRot());
+                stand.setXRot(stand.getMaster().getXRot());
             }
         }else{
             stand.followMaster();
-            stand.setRotationYawHead(stand.getMaster().rotationYawHead);
-            stand.setRotation(stand.getMaster().rotationYaw, stand.getMaster().rotationPitch);
+            stand.setYHeadRot(stand.getMaster().yHeadRot);
+            stand.setYRot(stand.getMaster().getYRot());
+                stand.setXRot(stand.getMaster().getXRot());
         }
 
     }
@@ -197,9 +200,9 @@ public class HoveringMoveHandler {
     }
 
     public void setAnimation(String animationNameIn, boolean shouldLoop){
-        if(!stand.world.isRemote) {
+        if(!stand.level.isClientSide) {
             if(!animationNameIn.equals(lastAnimation)) {
-                DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> stand), new SAnimatePacket(stand.getEntityId(), animationNameIn, shouldLoop));
+                DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> stand), new SAnimatePacket(stand.getId(), animationNameIn, shouldLoop));
                 currentAnimation = animationNameIn;
                 lastAnimation = animationNameIn;
             }
@@ -214,7 +217,7 @@ public class HoveringMoveHandler {
 
         Stand.getLazyOptional(stand.getMaster()).ifPresent(props -> {
 
-            if(TimestopHelper.isTimeStopped(stand.getMaster().world, stand.getMaster())){
+            if(TimestopHelper.isTimeStopped(stand.getMaster().level, stand.getMaster())){
                 setAnimation("timestuck", true);
             }else{
                 MovementAnimationHolder movementAnimations = stand.getMovementAnimations();
@@ -335,86 +338,86 @@ public class HoveringMoveHandler {
         return mostRecentChargeAttackTicks;
     }
 
-    private void handleActionBar(boolean isSneaking){
+    private void handleActionBar(boolean isShiftKeyDown){
 
         //I am the only person who sees this code and understands it.
 
         //Update: There is no one left who sees this code and understands it.
 
-        PlayerEntity master = stand.getMaster();
-        StringTextComponent actionText = new StringTextComponent("");
-        Style moveNameStyle = Style.EMPTY.applyFormatting(TextFormatting.GRAY).setBold(true);
-        Style menacingMoveNameStyle = Style.EMPTY.applyFormatting(TextFormatting.LIGHT_PURPLE).setBold(true).setItalic(true);
-        Style notationStyle = Style.EMPTY.applyFormatting(TextFormatting.GRAY).setBold(false);
-        Style actionBarBracketStyle = Style.EMPTY.applyFormatting(TextFormatting.BLACK).setBold(true);
-        Style positiveStyle = Style.EMPTY.applyFormatting(TextFormatting.GREEN).setBold(false);
-        Style negativeStyle = Style.EMPTY.applyFormatting(TextFormatting.RED).setBold(false);
-        Style sneakIndicatorOffStyle = Style.EMPTY.applyFormatting(TextFormatting.DARK_RED).setBold(true);
-        Style sneakIndicatorOnStyle = Style.EMPTY.applyFormatting(TextFormatting.GREEN).setBold(true);
+        Player master = stand.getMaster();
+        TextComponent actionText = new TextComponent("");
+        Style moveNameStyle = Style.EMPTY.applyFormat(ChatFormatting.GRAY).withBold(true);
+        Style menacingMoveNameStyle = Style.EMPTY.applyFormat(ChatFormatting.LIGHT_PURPLE).withBold(true).withItalic(true);
+        Style notationStyle = Style.EMPTY.applyFormat(ChatFormatting.GRAY).withBold(false);
+        Style actionBarBracketStyle = Style.EMPTY.applyFormat(ChatFormatting.BLACK).withBold(true);
+        Style positiveStyle = Style.EMPTY.applyFormat(ChatFormatting.GREEN).withBold(false);
+        Style negativeStyle = Style.EMPTY.applyFormat(ChatFormatting.RED).withBold(false);
+        Style sneakIndicatorOffStyle = Style.EMPTY.applyFormat(ChatFormatting.DARK_RED).withBold(true);
+        Style sneakIndicatorOnStyle = Style.EMPTY.applyFormat(ChatFormatting.GREEN).withBold(true);
         if(isMoveActive()){
-            actionText.appendSibling(new StringTextComponent(getActiveMove().getName()).setStyle(getActiveMove().isMenacing() ? menacingMoveNameStyle : moveNameStyle));
-            actionText.appendSibling(new StringTextComponent(" [").setStyle(actionBarBracketStyle));
+            actionText.append(new TextComponent(getActiveMove().getName()).setStyle(getActiveMove().isMenacing() ? menacingMoveNameStyle : moveNameStyle));
+            actionText.append(new TextComponent(" [").setStyle(actionBarBracketStyle));
             for(int i = 0; i < barWidth; i++){
                 if(lerp(0,barWidth, (double) getActiveMove().getFramedata().getTicker() / getActiveMove().getFramedata().getAttackDuration()) > i){
-                    actionText.appendSibling(new StringTextComponent("|").setStyle(positiveStyle));
+                    actionText.append(new TextComponent("|").setStyle(positiveStyle));
                 }else{
-                    actionText.appendSibling(new StringTextComponent("|").setStyle(negativeStyle));
+                    actionText.append(new TextComponent("|").setStyle(negativeStyle));
                 }
             }
-            actionText.appendSibling(new StringTextComponent("] ").setStyle(actionBarBracketStyle));
+            actionText.append(new TextComponent("] ").setStyle(actionBarBracketStyle));
         }else if(hasChargeAttack && chargeTicks > chargeAttackBuffer){
 
             if(stand instanceof IOverrideChargeAttack){
                 actionText = ((IOverrideChargeAttack) stand).generateHudText(chargeTicks);
             }else{
                 if (chargeAttackFormat.getMoveToActivate(chargeTicks) != -1) {
-                    actionText.appendSibling(new StringTextComponent(getMoveById(chargeAttackFormat.getMoveToActivate(chargeTicks)).getName()).setStyle(moveNameStyle));
+                    actionText.append(new TextComponent(getMoveById(chargeAttackFormat.getMoveToActivate(chargeTicks)).getName()).setStyle(moveNameStyle));
                 }
 
                 if (chargeAttackFormat.getFollowingNode(chargeTicks) != null) {
-                    actionText.appendSibling(new StringTextComponent(" [").setStyle(actionBarBracketStyle));
+                    actionText.append(new TextComponent(" [").setStyle(actionBarBracketStyle));
 
                     for (int i = 0; i < barWidth; i++) {
 
                         if (chargeAttackFormat.getNodeToActivate(chargeTicks) != null) {
                             if (lerp(0, barWidth, (double) (chargeTicks - chargeAttackFormat.getNodeToActivate(chargeTicks).tick) / ((chargeAttackFormat.getFollowingNode(chargeTicks).tick) - chargeAttackFormat.getNodeToActivate(chargeTicks).tick)) > i) {
-                                actionText.appendSibling(new StringTextComponent("|").setStyle(positiveStyle));
+                                actionText.append(new TextComponent("|").setStyle(positiveStyle));
                             } else {
-                                actionText.appendSibling(new StringTextComponent("|").setStyle(negativeStyle));
+                                actionText.append(new TextComponent("|").setStyle(negativeStyle));
                             }
                         } else {
                             if (lerp(0, barWidth, ((double) chargeTicks) / chargeAttackFormat.getFollowingNode(chargeTicks).tick) > i) {
-                                actionText.appendSibling(new StringTextComponent("|").setStyle(positiveStyle));
+                                actionText.append(new TextComponent("|").setStyle(positiveStyle));
                             } else {
-                                actionText.appendSibling(new StringTextComponent("|").setStyle(negativeStyle));
+                                actionText.append(new TextComponent("|").setStyle(negativeStyle));
                             }
                         }
 
 
                     }
-                    actionText.appendSibling(new StringTextComponent("]-> ").setStyle(actionBarBracketStyle));
-                    actionText.appendSibling(new StringTextComponent(getMoveById(chargeAttackFormat.getFollowingNode(chargeTicks).moveOnRelease).getName()).setStyle(moveNameStyle));
+                    actionText.append(new TextComponent("]-> ").setStyle(actionBarBracketStyle));
+                    actionText.append(new TextComponent(getMoveById(chargeAttackFormat.getFollowingNode(chargeTicks).moveOnRelease).getName()).setStyle(moveNameStyle));
                 }
             }
         }else if(isActionable()){
-            actionText.appendSibling(new StringTextComponent("[Sneak]").setStyle(isSneaking ? sneakIndicatorOnStyle : sneakIndicatorOffStyle));
-            actionText.appendSibling(new StringTextComponent(" Left-Click: ").setStyle(notationStyle));
+            actionText.append(new TextComponent("[Sneak]").setStyle(isShiftKeyDown ? sneakIndicatorOnStyle : sneakIndicatorOffStyle));
+            actionText.append(new TextComponent(" Left-Click: ").setStyle(notationStyle));
 
-            if(isSneaking){
+            if(isShiftKeyDown){
                 if(getMoveById(stand.getBarrageMoveId()) != null) {
-                    actionText.appendSibling(new StringTextComponent(getMoveById(stand.getBarrageMoveId()).getName()).setStyle(moveNameStyle));
+                    actionText.append(new TextComponent(getMoveById(stand.getBarrageMoveId()).getName()).setStyle(moveNameStyle));
                 }
             }else{
                 if(getMoveById(stand.getJabMoveId()) != null) {
-                    actionText.appendSibling(new StringTextComponent(getMoveById(stand.getJabMoveId()).getName()).setStyle(moveNameStyle));
+                    actionText.append(new TextComponent(getMoveById(stand.getJabMoveId()).getName()).setStyle(moveNameStyle));
                 }
             }
         }else{
             String timer = ((unactionableTicks / 20.0) + "").substring(0, 3).concat("s");
-            actionText.appendSibling(new StringTextComponent("Not Actionable" + (unactionableTicks > 1 ? ": " + timer : "")).setStyle(sneakIndicatorOffStyle));
+            actionText.append(new TextComponent("Not Actionable" + (unactionableTicks > 1 ? ": " + timer : "")).setStyle(sneakIndicatorOffStyle));
         }
 
-        master.sendStatusMessage(actionText, true);
+        master.displayClientMessage(actionText, true);
     }
 
     private double lerp(int min, int max, double value)

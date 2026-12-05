@@ -1,9 +1,8 @@
 package io.github.halffocused.diamond_is_uncraftable.client.entity.model;
 
-import com.mojang.blaze3d.matrix.MatrixStack;
-import com.mojang.blaze3d.vertex.IVertexBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.attack.SheerHeartAttackEntity;
-import net.minecraft.client.renderer.model.ModelRenderer;
 
 public class SheerHeartAttackModel extends AbstractStandAttackModel<SheerHeartAttackEntity> {
     private final ModelRenderer SheerHeartAttack;
@@ -75,11 +74,11 @@ public class SheerHeartAttackModel extends AbstractStandAttackModel<SheerHeartAt
     }
 
     @Override
-    public void setRotationAngles(SheerHeartAttackEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+    public void setupAnim(SheerHeartAttackEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
     }
 
     @Override
-    public void render(MatrixStack matrixStack, IVertexBuilder buffer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+    public void renderToBuffer(PoseStack matrixStack, VertexConsumer buffer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
         SheerHeartAttack.render(matrixStack, buffer, packedLight, packedOverlay);
     }
 

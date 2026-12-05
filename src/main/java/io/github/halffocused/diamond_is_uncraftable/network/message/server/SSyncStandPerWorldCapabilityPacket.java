@@ -3,32 +3,32 @@ package io.github.halffocused.diamond_is_uncraftable.network.message.server;
 import io.github.halffocused.diamond_is_uncraftable.DiamondIsUncraftable;
 import io.github.halffocused.diamond_is_uncraftable.capability.StandPerWorldCapability;
 import io.github.halffocused.diamond_is_uncraftable.network.message.IMessage;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.nbt.INBT;
-import net.minecraft.network.PacketBuffer;
-import net.minecraft.world.DimensionType;
-import net.minecraftforge.fml.network.NetworkDirection;
-import net.minecraftforge.fml.network.NetworkEvent;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
 public class SSyncStandPerWorldCapabilityPacket implements IMessage<SSyncStandPerWorldCapabilityPacket> {
-    private INBT data;
+    private Tag data;
 
     public SSyncStandPerWorldCapabilityPacket() {
     }
 
-    private SSyncStandPerWorldCapabilityPacket(CompoundNBT compoundNBT) {
+    private SSyncStandPerWorldCapabilityPacket(CompoundTag compoundNBT) {
         data = compoundNBT;
     }
 
     public SSyncStandPerWorldCapabilityPacket(StandPerWorldCapability props) {
-        data = StandPerWorldCapability.WORLD.getStorage().writeNBT(StandPerWorldCapability.WORLD, props, null);
+        data = StandPerWorldCapability.STORAGE.writeNBT(StandPerWorldCapability.WORLD, props, null);
     }
 
     @Override
-    public SSyncStandPerWorldCapabilityPacket decode(PacketBuffer buffer) {
-        return new SSyncStandPerWorldCapabilityPacket(buffer.readCompoundTag());
+    public SSyncStandPerWorldCapabilityPacket decode(FriendlyByteBuf buffer) {
+        return new SSyncStandPerWorldCapabilityPacket(buffer.readNbt());
     }
 
     @Override
@@ -36,14 +36,14 @@ public class SSyncStandPerWorldCapabilityPacket implements IMessage<SSyncStandPe
         if (ctx.get().getDirection() == NetworkDirection.PLAY_TO_CLIENT) {
             ctx.get().enqueueWork(() -> {
                 if(DiamondIsUncraftable.PROXY.getWorld() == null) return;
-                StandPerWorldCapability.getLazyOptional(DiamondIsUncraftable.PROXY.getWorld()).ifPresent(props -> StandPerWorldCapability.WORLD.getStorage().readNBT(StandPerWorldCapability.WORLD, props, null, message.data));
+                StandPerWorldCapability.getLazyOptional(DiamondIsUncraftable.PROXY.getWorld()).ifPresent(props -> StandPerWorldCapability.STORAGE.readNBT(StandPerWorldCapability.WORLD, props, null, message.data));
             });
         }
         ctx.get().setPacketHandled(true);
     }
 
     @Override
-    public void encode(SSyncStandPerWorldCapabilityPacket message, PacketBuffer buffer) {
-        buffer.writeCompoundTag((CompoundNBT) message.data);
+    public void encode(SSyncStandPerWorldCapabilityPacket message, FriendlyByteBuf buffer) {
+        buffer.writeNbt((CompoundTag) message.data);
     }
 }

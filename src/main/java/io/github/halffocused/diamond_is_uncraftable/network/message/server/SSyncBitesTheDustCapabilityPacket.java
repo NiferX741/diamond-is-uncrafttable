@@ -3,40 +3,40 @@ package io.github.halffocused.diamond_is_uncraftable.network.message.server;
 import io.github.halffocused.diamond_is_uncraftable.capability.BitesTheDustCapability;
 import io.github.halffocused.diamond_is_uncraftable.network.message.IMessage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.nbt.INBT;
-import net.minecraft.network.PacketBuffer;
-import net.minecraftforge.fml.network.NetworkDirection;
-import net.minecraftforge.fml.network.NetworkEvent;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
 public class SSyncBitesTheDustCapabilityPacket implements IMessage<SSyncBitesTheDustCapabilityPacket> {
-    private INBT data;
+    private Tag data;
 
     public SSyncBitesTheDustCapabilityPacket() {
     }
 
-    private SSyncBitesTheDustCapabilityPacket(CompoundNBT compoundNBT) {
+    private SSyncBitesTheDustCapabilityPacket(CompoundTag compoundNBT) {
         data = compoundNBT;
     }
 
     public SSyncBitesTheDustCapabilityPacket(BitesTheDustCapability props) {
-        data = BitesTheDustCapability.BITES_THE_DUST.getStorage().writeNBT(BitesTheDustCapability.BITES_THE_DUST, props, null);
+        data = BitesTheDustCapability.STORAGE.writeNBT(BitesTheDustCapability.BITES_THE_DUST, props, null);
     }
 
     @Override
-    public SSyncBitesTheDustCapabilityPacket decode(PacketBuffer buffer) {
-        return new SSyncBitesTheDustCapabilityPacket(buffer.readCompoundTag());
+    public SSyncBitesTheDustCapabilityPacket decode(FriendlyByteBuf buffer) {
+        return new SSyncBitesTheDustCapabilityPacket(buffer.readNbt());
     }
 
     @Override
     public void handle(SSyncBitesTheDustCapabilityPacket message, Supplier<NetworkEvent.Context> ctx) {
         if (ctx.get().getDirection() == NetworkDirection.PLAY_TO_CLIENT) {
             ctx.get().enqueueWork(() -> {
-                if (Minecraft.getInstance().world == null) return;
-                Minecraft.getInstance().world.getAllEntities().forEach(entity -> BitesTheDustCapability.getLazyOptional(entity).ifPresent(props ->
-                        BitesTheDustCapability.BITES_THE_DUST.getStorage().readNBT(BitesTheDustCapability.BITES_THE_DUST, props, null, message.data)
+                if (Minecraft.getInstance().level == null) return;
+                Minecraft.getInstance().level.entitiesForRendering().forEach(entity -> BitesTheDustCapability.getLazyOptional(entity).ifPresent(props ->
+                        BitesTheDustCapability.STORAGE.readNBT(BitesTheDustCapability.BITES_THE_DUST, props, null, message.data)
                 ));
             });
         }
@@ -44,7 +44,7 @@ public class SSyncBitesTheDustCapabilityPacket implements IMessage<SSyncBitesThe
     }
 
     @Override
-    public void encode(SSyncBitesTheDustCapabilityPacket message, PacketBuffer buffer) {
-        buffer.writeCompoundTag((CompoundNBT) message.data);
+    public void encode(SSyncBitesTheDustCapabilityPacket message, FriendlyByteBuf buffer) {
+        buffer.writeNbt((CompoundTag) message.data);
     }
 }

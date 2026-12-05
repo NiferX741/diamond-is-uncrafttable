@@ -2,23 +2,22 @@ package io.github.halffocused.diamond_is_uncraftable.capability;
 
 import io.github.halffocused.diamond_is_uncraftable.DiamondIsUncraftable;
 import io.github.halffocused.diamond_is_uncraftable.network.message.server.SSyncStandEffectsCapabilityPacket;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.Entity;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.nbt.INBT;
-import net.minecraft.nbt.ListNBT;
-import net.minecraft.util.Direction;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.vector.Vector3d;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.core.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.CapabilityInject;
 import net.minecraftforge.common.capabilities.CapabilityManager;
+import net.minecraftforge.common.capabilities.CapabilityToken;
 import net.minecraftforge.common.capabilities.ICapabilitySerializable;
-import net.minecraftforge.common.util.Constants;
 import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.fml.network.PacketDistributor;
+import net.minecraftforge.network.PacketDistributor;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -29,12 +28,12 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import static io.github.halffocused.diamond_is_uncraftable.util.Util.Null;
 
-public class StandEffects implements ICapabilitySerializable<INBT> {
-    @CapabilityInject(StandEffects.class)
-    public static final Capability<StandEffects> STAND_EFFECTS = Null();
+public class StandEffects implements ICapabilitySerializable<Tag> {
+    public static final Capability<StandEffects> STAND_EFFECTS = CapabilityManager.get(new CapabilityToken<>(){});
+    public static CapStorage<StandEffects> STORAGE;
     private final Entity entity;
     private boolean aging;
-    private Vector3d motion = Vector3d.ZERO;
+    private Vec3 motion = Vec3.ZERO;
     private boolean bomb;
     private UUID standUser = UUID.fromString("c9362041-f5e8-447c-80a8-9db27a2646bb");
     private boolean rotating;
@@ -62,16 +61,16 @@ public class StandEffects implements ICapabilitySerializable<INBT> {
     }
 
     public static void register() {
-        CapabilityManager.INSTANCE.register(StandEffects.class, new Capability.IStorage<StandEffects>() {
+        STORAGE = new CapStorage<StandEffects>() {
             @Override
-            public INBT writeNBT(Capability<StandEffects> capability, StandEffects instance, Direction side) {
-                CompoundNBT nbt = new CompoundNBT();
+            public Tag writeNBT(Capability<StandEffects> capability, StandEffects instance, Direction side) {
+                CompoundTag nbt = new CompoundTag();
                 nbt.putBoolean("aging", instance.aging);
-                nbt.putDouble("motionX", instance.motion.getX());
-                nbt.putDouble("motionY", instance.motion.getY());
-                nbt.putDouble("motionZ", instance.motion.getZ());
+                nbt.putDouble("motionX", instance.motion.x);
+                nbt.putDouble("motionY", instance.motion.y);
+                nbt.putDouble("motionZ", instance.motion.z);
                 nbt.putBoolean("bomb", instance.bomb);
-                nbt.putUniqueId("standUser", instance.standUser);
+                nbt.putUUID("standUser", instance.standUser);
                 nbt.putBoolean("rotating", instance.rotating);
                 nbt.putByte("soundEffect", instance.soundEffect);
                 nbt.putBoolean("threeFreeze", instance.threeFreeze);
@@ -82,32 +81,32 @@ public class StandEffects implements ICapabilitySerializable<INBT> {
                 nbt.putInt("hitstun", instance.hitstun);
                 nbt.putLong("timeOfDeath", instance.remainingTicks);
                 nbt.putBoolean("shouldBeRemoved", instance.shouldBeRemoved);
-                ListNBT destroyedBlocks = new ListNBT();
+                ListTag destroyedBlocks = new ListTag();
                 instance.destroyedBlocks.forEach((pos, list) -> {
-                    CompoundNBT compoundNBT = new CompoundNBT();
+                    CompoundTag compoundNBT = new CompoundTag();
                     compoundNBT.putInt("chunkPosX", pos.x);
                     compoundNBT.putInt("chunkPosZ", pos.z);
-                    ListNBT listNBT = new ListNBT();
+                    ListTag listNBT = new ListTag();
                     list.forEach((blockPos, blockState) -> {
-                        CompoundNBT compound = new CompoundNBT();
+                        CompoundTag compound = new CompoundTag();
                         compound.putDouble("blockPosX", blockPos.getX());
                         compound.putDouble("blockPosY", blockPos.getY());
                         compound.putDouble("blockPosZ", blockPos.getZ());
-                        compound.putInt("blockState", Block.getStateId(blockState));
+                        compound.putInt("blockState", Block.getId(blockState));
                         listNBT.add(compound);
                     });
                     compoundNBT.put("blockPosList", listNBT);
                     destroyedBlocks.add(compoundNBT);
                 });
                 nbt.put("destroyedBlocks", destroyedBlocks);
-                ListNBT alteredTileEntities = new ListNBT();
+                ListTag alteredTileEntities = new ListTag();
                 instance.alteredTileEntities.forEach((pos, blockPosList) -> {
-                    CompoundNBT compoundNBT = new CompoundNBT();
+                    CompoundTag compoundNBT = new CompoundTag();
                     compoundNBT.putInt("chunkPosX", pos.x);
                     compoundNBT.putInt("chunkPosZ", pos.z);
-                    ListNBT listNBT = new ListNBT();
+                    ListTag listNBT = new ListTag();
                     blockPosList.forEach(blockPos -> {
-                        CompoundNBT compound = new CompoundNBT();
+                        CompoundTag compound = new CompoundTag();
                         compound.putDouble("blockPosX", blockPos.getX());
                         compound.putDouble("blockPosY", blockPos.getY());
                         compound.putDouble("blockPosZ", blockPos.getZ());
@@ -121,12 +120,12 @@ public class StandEffects implements ICapabilitySerializable<INBT> {
             }
 
             @Override
-            public void readNBT(Capability<StandEffects> capability, StandEffects instance, Direction side, INBT nbt) {
-                CompoundNBT compoundNBT = (CompoundNBT) nbt;
+            public void readNBT(Capability<StandEffects> capability, StandEffects instance, Direction side, Tag nbt) {
+                CompoundTag compoundNBT = (CompoundTag) nbt;
                 instance.aging = compoundNBT.getBoolean("aging");
-                instance.motion = new Vector3d(compoundNBT.getDouble("motionX"), compoundNBT.getDouble("motionY"), compoundNBT.getDouble("motionZ"));
+                instance.motion = new Vec3(compoundNBT.getDouble("motionX"), compoundNBT.getDouble("motionY"), compoundNBT.getDouble("motionZ"));
                 instance.bomb = compoundNBT.getBoolean("bomb");
-                instance.standUser = compoundNBT.getUniqueId("standUser");
+                instance.standUser = compoundNBT.getUUID("standUser");
                 instance.rotating = compoundNBT.getBoolean("rotating");
                 instance.soundEffect = compoundNBT.getByte("soundEffect");
                 instance.threeFreeze = compoundNBT.getBoolean("threeFreeze");
@@ -135,28 +134,28 @@ public class StandEffects implements ICapabilitySerializable<INBT> {
                 instance.bitesTheDustPos = new BlockPos(compoundNBT.getDouble("bitesTheDustX"), compoundNBT.getDouble("bitesTheDustY"), compoundNBT.getDouble("bitesTheDustZ"));
                 instance.remainingTicks = compoundNBT.getInt("timeOfDeath");
                 instance.shouldBeRemoved = compoundNBT.getBoolean("shouldBeRemoved");
-                compoundNBT.getList("destroyedBlocks", Constants.NBT.TAG_COMPOUND).forEach(compound -> {
-                    if (compound instanceof CompoundNBT && ((CompoundNBT) compound).contains("chunkPosX")) {
+                compoundNBT.getList("destroyedBlocks", Tag.TAG_COMPOUND).forEach(compound -> {
+                    if (compound instanceof CompoundTag && ((CompoundTag) compound).contains("chunkPosX")) {
                         Map<BlockPos, BlockState> map = new ConcurrentHashMap<>();
-                        ((CompoundNBT) compound).getList("blockPosList", Constants.NBT.TAG_COMPOUND).forEach(inbt -> {
-                            if (inbt instanceof CompoundNBT && ((CompoundNBT) inbt).contains("blockPosX"))
-                                map.put(new BlockPos(((CompoundNBT) compound).getDouble("blockPosX"), ((CompoundNBT) compound).getDouble("blockPosY"), ((CompoundNBT) compound).getDouble("blockPosZ")), Block.getStateById(compoundNBT.getInt("blockState")));
+                        ((CompoundTag) compound).getList("blockPosList", Tag.TAG_COMPOUND).forEach(inbt -> {
+                            if (inbt instanceof CompoundTag && ((CompoundTag) inbt).contains("blockPosX"))
+                                map.put(new BlockPos(((CompoundTag) compound).getDouble("blockPosX"), ((CompoundTag) compound).getDouble("blockPosY"), ((CompoundTag) compound).getDouble("blockPosZ")), Block.stateById(compoundNBT.getInt("blockState")));
                         });
-                        instance.destroyedBlocks.put(new ChunkPos(((CompoundNBT) compound).getInt("chunkPosX"), ((CompoundNBT) compound).getInt("chunkPosX")), map);
+                        instance.destroyedBlocks.put(new ChunkPos(((CompoundTag) compound).getInt("chunkPosX"), ((CompoundTag) compound).getInt("chunkPosX")), map);
                     }
                 });
-                compoundNBT.getList("alteredTileEntities", Constants.NBT.TAG_COMPOUND).forEach(compound -> {
-                    if (compound instanceof CompoundNBT && ((CompoundNBT) compound).contains("chunkPosX")) {
+                compoundNBT.getList("alteredTileEntities", Tag.TAG_COMPOUND).forEach(compound -> {
+                    if (compound instanceof CompoundTag && ((CompoundTag) compound).contains("chunkPosX")) {
                         ArrayBlockingQueue<BlockPos> blockPosList = new ArrayBlockingQueue<>(1000);
-                        ((CompoundNBT) compound).getList("blockPosList", Constants.NBT.TAG_COMPOUND).forEach(inbt -> {
-                            if (inbt instanceof CompoundNBT && ((CompoundNBT) inbt).contains("blockPosX"))
-                                blockPosList.add(new BlockPos(((CompoundNBT) compound).getDouble("blockPosX"), ((CompoundNBT) compound).getDouble("blockPosY"), ((CompoundNBT) compound).getDouble("blockPosZ")));
+                        ((CompoundTag) compound).getList("blockPosList", Tag.TAG_COMPOUND).forEach(inbt -> {
+                            if (inbt instanceof CompoundTag && ((CompoundTag) inbt).contains("blockPosX"))
+                                blockPosList.add(new BlockPos(((CompoundTag) compound).getDouble("blockPosX"), ((CompoundTag) compound).getDouble("blockPosY"), ((CompoundTag) compound).getDouble("blockPosZ")));
                         });
-                        instance.alteredTileEntities.put(new ChunkPos(((CompoundNBT) compound).getInt("chunkPosX"), ((CompoundNBT) compound).getInt("chunkPosX")), blockPosList);
+                        instance.alteredTileEntities.put(new ChunkPos(((CompoundTag) compound).getInt("chunkPosX"), ((CompoundTag) compound).getInt("chunkPosX")), blockPosList);
                     }
                 });
             }
-        }, () -> new StandEffects(Null()));
+        };
     }
 
     public boolean isShouldBeRemoved() {
@@ -175,13 +174,13 @@ public class StandEffects implements ICapabilitySerializable<INBT> {
     }
 
     @Override
-    public INBT serializeNBT() {
-        return STAND_EFFECTS.getStorage().writeNBT(STAND_EFFECTS, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null);
+    public Tag serializeNBT() {
+        return STORAGE.writeNBT(STAND_EFFECTS, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null);
     }
 
     @Override
-    public void deserializeNBT(INBT nbt) {
-        STAND_EFFECTS.getStorage().readNBT(STAND_EFFECTS, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null, nbt);
+    public void deserializeNBT(Tag nbt) {
+        STORAGE.readNBT(STAND_EFFECTS, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null, nbt);
     }
 
     public Entity getEntity() {
@@ -197,11 +196,11 @@ public class StandEffects implements ICapabilitySerializable<INBT> {
         onDataUpdated();
     }
 
-    public Vector3d getMotion() {
+    public Vec3 getDeltaMovement() {
         return motion;
     }
 
-    public void setMotion(Vector3d motion) {
+    public void setDeltaMovement(Vec3 motion) {
         this.motion = motion;
         onDataUpdated();
     }
@@ -313,7 +312,7 @@ public class StandEffects implements ICapabilitySerializable<INBT> {
     }
 
     public void onDataUpdated() {
-        if (!entity.world.isRemote)
+        if (!entity.level.isClientSide)
             DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> entity), new SSyncStandEffectsCapabilityPacket(this));
     }
 }

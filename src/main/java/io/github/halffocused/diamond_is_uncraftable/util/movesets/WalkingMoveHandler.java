@@ -6,19 +6,19 @@ import io.github.halffocused.diamond_is_uncraftable.capability.Stand;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.AbstractStandEntity;
 import io.github.halffocused.diamond_is_uncraftable.network.message.server.SAnimatePacket;
 import io.github.halffocused.diamond_is_uncraftable.util.ICommandGrab;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.material.Material;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.MobEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.vector.Vector3d;
-import net.minecraft.util.text.StringTextComponent;
-import net.minecraft.util.text.Style;
-import net.minecraft.util.text.TextFormatting;
-import net.minecraftforge.fml.network.PacketDistributor;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Material;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.ChatFormatting;
+import net.minecraftforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 
@@ -98,15 +98,15 @@ public class WalkingMoveHandler {
     }
 
     public void tick(boolean attackKeyDown, boolean specialKeyDown){
-        if(stand.world.isRemote){return;}
+        if(stand.level.isClientSide){return;}
 
 
         if(stand instanceof ICommandGrab) {
             if (commandGrabEntity != null) {
                 if (commandGrabEntity.isAlive()) {
                     double distance = ((ICommandGrab) stand).commandGrabDistance();
-                    Vector3d positionVector = this.stand.getPositionVec().add(this.stand.getLookVec().normalize().mul(distance, distance, distance));
-                    commandGrabEntity.setPosition(positionVector.x,positionVector.y,positionVector.z);
+                    Vec3 positionVector = this.stand.position().add(this.stand.getLookAngle().normalize().multiply(distance, distance, distance));
+                    commandGrabEntity.setPos(positionVector.x,positionVector.y,positionVector.z);
                 }
             }
         }
@@ -152,35 +152,35 @@ public class WalkingMoveHandler {
     private void handleMovement(){
 
         if (currentTarget == null) { //No target, automatically follows master
-            if (stand.getDistance(stand.getMaster()) > getActiveStance().getWanderDistanceMax()) {
+            if (stand.distanceTo(stand.getMaster()) > getActiveStance().getWanderDistanceMax()) {
                 outOfRange = true;
                 tooFar = true;
             }
 
-            if(stand.getDistance(stand.getMaster()) < getActiveStance().getWanderDistanceMin()){
+            if(stand.distanceTo(stand.getMaster()) < getActiveStance().getWanderDistanceMin()){
                 outOfRange = true;
                 tooClose = true;
             }
 
             if (outOfRange) {
-                if (stand.canEntityBeSeen(stand.getMaster())) {
+                if (stand.hasLineOfSight(stand.getMaster())) {
                     walkingOrIdle = true;
-                    Vector3d movementVector = stand.getMaster().getPositionVec().subtract(stand.getPositionVec()).normalize().mul(getActiveStance().getMovementSpeed(), 0, getActiveStance().getMovementSpeed());
-                    movementVector = tooClose ? movementVector.inverse() : movementVector;
+                    Vec3 movementVector = stand.getMaster().position().subtract(stand.position()).normalize().multiply(getActiveStance().getMovementSpeed(), 0, getActiveStance().getMovementSpeed());
+                    movementVector = tooClose ? movementVector.reverse() : movementVector;
 
 
                     if(tooFar){
-                        stand.faceEntity(stand.getMaster(), Float.MAX_VALUE, Float.MAX_VALUE);
+                        stand.lookAt(stand.getMaster(), Float.MAX_VALUE, Float.MAX_VALUE);
                     }
-                    stand.setMotion(movementVector.x, stand.getMotion().y, movementVector.z);
+                    stand.setDeltaMovement(movementVector.x, stand.getDeltaMovement().y, movementVector.z);
 
-                    handleJump(new AxisAlignedBB(stand.getPosX() - 1.2, stand.getPosY(), stand.getPosZ() - 1.2, stand.getPosX() + 1.2, stand.getPosY() + 0.35, stand.getPosZ() + 1.2));
+                    handleJump(new AABB(stand.getX() - 1.2, stand.getY(), stand.getZ() - 1.2, stand.getX() + 1.2, stand.getY() + 0.35, stand.getZ() + 1.2));
 
                 } else {
                     walkingOrIdle = false;
                 }
 
-                if(stand.getDistance(stand.getMaster()) > getActiveStance().getWanderDistanceMin() * 1.2 && stand.getDistance(stand.getMaster()) < getActiveStance().getWanderDistanceMax() * 0.8){
+                if(stand.distanceTo(stand.getMaster()) > getActiveStance().getWanderDistanceMin() * 1.2 && stand.distanceTo(stand.getMaster()) < getActiveStance().getWanderDistanceMax() * 0.8){
                     outOfRange = false;
                     tooClose = false;
                     tooFar = false;
@@ -191,23 +191,23 @@ public class WalkingMoveHandler {
             }
         } else {
             if(!isMoveActive()) {
-                stand.faceEntity(currentTarget, Float.MAX_VALUE, Float.MAX_VALUE);
+                stand.lookAt(currentTarget, Float.MAX_VALUE, Float.MAX_VALUE);
             }
 
             if(nextMove == null){
                 nextMove = pickNextMove(getActiveStance());
             }
-            outOfRange = stand.getDistance(currentTarget) > nextMove.distanceToUse * 0.8;
+            outOfRange = stand.distanceTo(currentTarget) > nextMove.distanceToUse * 0.8;
 
             if (outOfRange) {
-                if (stand.canEntityBeSeen(currentTarget) && !isMoveActive()) {
+                if (stand.hasLineOfSight(currentTarget) && !isMoveActive()) {
                     walkingOrIdle = true;
-                    Vector3d movementVector = currentTarget.getPositionVec().subtract(stand.getPositionVec()).normalize().mul(getActiveStance().getMovementSpeed(), 0, getActiveStance().getMovementSpeed());
-                    stand.setMotion(movementVector.x, stand.getMotion().y, movementVector.z);
+                    Vec3 movementVector = currentTarget.position().subtract(stand.position()).normalize().multiply(getActiveStance().getMovementSpeed(), 0, getActiveStance().getMovementSpeed());
+                    stand.setDeltaMovement(movementVector.x, stand.getDeltaMovement().y, movementVector.z);
 
-                    handleJump(new AxisAlignedBB(stand.getPosX() - 1.2, stand.getPosY(), stand.getPosZ() - 1.2, stand.getPosX() + 1.2, stand.getPosY() + 0.35, stand.getPosZ() + 1.2));
+                    handleJump(new AABB(stand.getX() - 1.2, stand.getY(), stand.getZ() - 1.2, stand.getX() + 1.2, stand.getY() + 0.35, stand.getZ() + 1.2));
 
-                    if (stand.getDistance(currentTarget) <= nextMove.distanceToUse * 0.8) {
+                    if (stand.distanceTo(currentTarget) <= nextMove.distanceToUse * 0.8) {
                         outOfRange = false;
                     }
                 } else {
@@ -223,21 +223,21 @@ public class WalkingMoveHandler {
         }
     }
 
-    private void handleJump(AxisAlignedBB p_70972_1_) {
-        int i = MathHelper.floor(p_70972_1_.minX);
-        int j = MathHelper.floor(p_70972_1_.minY);
-        int k = MathHelper.floor(p_70972_1_.minZ);
-        int l = MathHelper.floor(p_70972_1_.maxX);
-        int i1 = MathHelper.floor(p_70972_1_.maxY);
-        int j1 = MathHelper.floor(p_70972_1_.maxZ);
+    private void handleJump(AABB p_70972_1_) {
+        int i = Mth.floor(p_70972_1_.minX);
+        int j = Mth.floor(p_70972_1_.minY);
+        int k = Mth.floor(p_70972_1_.minZ);
+        int l = Mth.floor(p_70972_1_.maxX);
+        int i1 = Mth.floor(p_70972_1_.maxY);
+        int j1 = Mth.floor(p_70972_1_.maxZ);
 
         for(int k1 = i; k1 <= l; ++k1) {
             for(int l1 = j; l1 <= i1; ++l1) {
                 for(int i2 = k; i2 <= j1; ++i2) {
                     BlockPos blockpos = new BlockPos(k1, l1, i2);
-                    BlockState blockstate = stand.world.getBlockState(blockpos);
-                    if (!blockstate.isAir(stand.world, blockpos) && blockstate.isSolid() && blockstate.getMaterial() != Material.SNOW) {
-                        stand.setPosition(stand.getPosX(), stand.getPosY() + 0.15, stand.getPosZ());
+                    BlockState blockstate = stand.level.getBlockState(blockpos);
+                    if (!blockstate.isAir() && blockstate.getMaterial().isSolid() && blockstate.getMaterial() != Material.SNOW) {
+                        stand.setPos(stand.getX(), stand.getY() + 0.15, stand.getZ());
                     }
                 }
             }
@@ -257,9 +257,9 @@ public class WalkingMoveHandler {
     }
 
     public void setAnimation(String animationNameIn, boolean shouldLoop){
-        if(!stand.world.isRemote) {
+        if(!stand.level.isClientSide) {
             if(!animationNameIn.equals(lastAnimation)) {
-                DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> stand), new SAnimatePacket(stand.getEntityId(), animationNameIn, shouldLoop));
+                DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> stand), new SAnimatePacket(stand.getId(), animationNameIn, shouldLoop));
                 currentAnimation = animationNameIn;
                 lastAnimation = animationNameIn;
             }
@@ -289,30 +289,30 @@ public class WalkingMoveHandler {
 
     private void pickTarget(){
         ArrayList<LivingEntity> possibleTargets = new ArrayList<>();
-        if((currentTargeting != Targeting.WITH_MASTER || getActiveStance().getAttackMaster()) && !stand.world.isRemote()){
+        if((currentTargeting != Targeting.WITH_MASTER || getActiveStance().getAttackMaster()) && !stand.level.isClientSide()){
             if(currentTarget == null) {
                 if(currentTargeting == Targeting.ALL || getActiveStance().getAttackMaster()) {
-                    stand.getServer().getWorld(stand.world.getDimensionKey()).getEntities()
+                    java.util.stream.StreamSupport.stream(stand.getServer().getLevel(stand.level.dimension()).getAllEntities().spliterator(), false)
                             .filter(entity -> !entity.equals(stand))
-                            .filter(stand::canEntityBeSeen)
+                            .filter(stand::hasLineOfSight)
                             .filter(entity -> entity instanceof LivingEntity)
                             .filter(entity -> isEntityWithinAttackRange(getActiveStance(), (LivingEntity) entity))
-                            .filter(entity -> !(entity instanceof PlayerEntity) || !((PlayerEntity) entity).isCreative() || entity.isSpectator())
+                            .filter(entity -> !(entity instanceof Player) || !((Player) entity).isCreative() || entity.isSpectator())
                             .forEach(entity -> possibleTargets.add((LivingEntity) entity));
                 }else if(currentTargeting == Targeting.HOSTILE_ONLY){
-                    stand.getServer().getWorld(stand.world.getDimensionKey()).getEntities()
+                    java.util.stream.StreamSupport.stream(stand.getServer().getLevel(stand.level.dimension()).getAllEntities().spliterator(), false)
                             .filter(entity -> !entity.equals(stand))
-                            .filter(stand::canEntityBeSeen)
-                            .filter(entity -> entity instanceof MobEntity)
+                            .filter(stand::hasLineOfSight)
+                            .filter(entity -> entity instanceof Mob)
                             .filter(entity -> isEntityWithinAttackRange(getActiveStance(), (LivingEntity) entity))
                             .forEach(entity -> possibleTargets.add((LivingEntity) entity));
                 }else if(currentTargeting == Targeting.PLAYERS_ONLY){
-                    stand.getServer().getWorld(stand.world.getDimensionKey()).getEntities()
+                    java.util.stream.StreamSupport.stream(stand.getServer().getLevel(stand.level.dimension()).getAllEntities().spliterator(), false)
                             .filter(entity -> !entity.equals(stand))
-                            .filter(stand::canEntityBeSeen)
-                            .filter(entity -> entity instanceof PlayerEntity)
+                            .filter(stand::hasLineOfSight)
+                            .filter(entity -> entity instanceof Player)
                             .filter(entity -> isEntityWithinAttackRange(getActiveStance(), (LivingEntity) entity))
-                            .filter(entity -> !((PlayerEntity) entity).isCreative() || entity.isSpectator())
+                            .filter(entity -> !((Player) entity).isCreative() || entity.isSpectator())
                             .forEach(entity -> possibleTargets.add((LivingEntity) entity));
                 }
 
@@ -320,36 +320,36 @@ public class WalkingMoveHandler {
                     possibleTargets.remove(stand.getMaster());
                 }
                 if(possibleTargets.size() > 0) {
-                    currentTarget = possibleTargets.get(stand.getRNG().nextInt(possibleTargets.size()));
+                    currentTarget = possibleTargets.get(stand.getRandom().nextInt(possibleTargets.size()));
                 }
             }
         }
     }
 
     private boolean isEntityWithinAttackRange(Stance stance, LivingEntity entity){
-        return entity.getDistance(stand.getMaster()) > stance.getAttackDistanceMin() && entity.getDistance(stand.getMaster()) < getActiveStance().getAttackDistanceMax();
+        return entity.distanceTo(stand.getMaster()) > stance.getAttackDistanceMin() && entity.distanceTo(stand.getMaster()) < getActiveStance().getAttackDistanceMax();
     }
 
 
     public void changeTargetting(){
-        Style actionBarStyle = Style.EMPTY.setFormatting(TextFormatting.LIGHT_PURPLE);
+        Style actionBarStyle = Style.EMPTY.applyFormat(ChatFormatting.LIGHT_PURPLE);
 
         switch (currentTargeting){
             case WITH_MASTER:
                 currentTargeting = Targeting.ALL;
-                stand.getMaster().sendStatusMessage(new StringTextComponent("Targeting all entities").setStyle(actionBarStyle), true);
+                stand.getMaster().displayClientMessage(new TextComponent("Targeting all entities").setStyle(actionBarStyle), true);
                 break;
             case ALL:
                 currentTargeting = Targeting.HOSTILE_ONLY;
-                stand.getMaster().sendStatusMessage(new StringTextComponent("Targeting hostile entities").setStyle(actionBarStyle), true);
+                stand.getMaster().displayClientMessage(new TextComponent("Targeting hostile entities").setStyle(actionBarStyle), true);
                 break;
             case HOSTILE_ONLY:
                 currentTargeting = Targeting.PLAYERS_ONLY;
-                stand.getMaster().sendStatusMessage(new StringTextComponent("Targeting players").setStyle(actionBarStyle), true);
+                stand.getMaster().displayClientMessage(new TextComponent("Targeting players").setStyle(actionBarStyle), true);
                 break;
             case PLAYERS_ONLY:
                 currentTargeting = Targeting.WITH_MASTER;
-                stand.getMaster().sendStatusMessage(new StringTextComponent("Following master").setStyle(actionBarStyle), true);
+                stand.getMaster().displayClientMessage(new TextComponent("Following master").setStyle(actionBarStyle), true);
                 break;
             default:
                 break;

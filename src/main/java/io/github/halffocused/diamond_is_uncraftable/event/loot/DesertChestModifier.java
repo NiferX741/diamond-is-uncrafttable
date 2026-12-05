@@ -3,12 +3,12 @@ package io.github.halffocused.diamond_is_uncraftable.event.loot;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.loot.LootContext;
-import net.minecraft.loot.conditions.ILootCondition;
-import net.minecraft.util.JSONUtils;
-import net.minecraft.util.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
+import net.minecraft.util.GsonHelper;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.common.loot.GlobalLootModifierSerializer;
 import net.minecraftforge.common.loot.LootModifier;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -19,7 +19,7 @@ import java.util.List;
 public class DesertChestModifier extends LootModifier {
     private final Item addition;
 
-    public DesertChestModifier(ILootCondition[] conditionsIn, Item addition) {
+    public DesertChestModifier(LootItemCondition[] conditionsIn, Item addition) {
         super(conditionsIn);
         this.addition = addition;
     }
@@ -36,8 +36,8 @@ public class DesertChestModifier extends LootModifier {
     public static class Serializer extends GlobalLootModifierSerializer<DesertChestModifier> {
 
         @Override
-        public DesertChestModifier read(ResourceLocation name, JsonObject object, ILootCondition[] conditionsIn) {
-            Item addition = ForgeRegistries.ITEMS.getValue(new ResourceLocation(JSONUtils.getString(object, "addition")));
+        public DesertChestModifier read(ResourceLocation name, JsonObject object, LootItemCondition[] conditionsIn) {
+            Item addition = ForgeRegistries.ITEMS.getValue(new ResourceLocation(GsonHelper.getAsString(object, "addition")));
             return new DesertChestModifier(conditionsIn, addition);
         }
 

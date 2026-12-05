@@ -1,0 +1,13 @@
+{
+  "type": "forge:add_features",
+  "biomes": [
+    "#minecraft:is_forest",
+    "#minecraft:is_jungle",
+    "minecraft:plains",
+    "minecraft:sunflower_plains",
+    "minecraft:swamp",
+    "minecraft:meadow"
+  ],
+  "features": "diamond_is_uncraftable:rokakaka_bush",
+  "step": "vegetal_decoration"
+}

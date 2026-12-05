@@ -1,12 +1,12 @@
 package io.github.halffocused.diamond_is_uncraftable.network.message.client;
 
 import io.github.halffocused.diamond_is_uncraftable.network.message.IMessage;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.ServerPlayerEntity;
-import net.minecraft.network.PacketBuffer;
-import net.minecraftforge.fml.network.NetworkDirection;
-import net.minecraftforge.fml.network.NetworkEvent;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
@@ -25,7 +25,7 @@ public class CAerosmithRotationPacket implements IMessage<CAerosmithRotationPack
     }
 
     @Override
-    public void encode(CAerosmithRotationPacket message, PacketBuffer buffer) {
+    public void encode(CAerosmithRotationPacket message, FriendlyByteBuf buffer) {
         buffer.writeInt(message.entityID);
         buffer.writeFloat(message.yaw);
         buffer.writeFloat(message.pitch);
@@ -33,7 +33,7 @@ public class CAerosmithRotationPacket implements IMessage<CAerosmithRotationPack
     }
 
     @Override
-    public CAerosmithRotationPacket decode(PacketBuffer buffer) {
+    public CAerosmithRotationPacket decode(FriendlyByteBuf buffer) {
         return new CAerosmithRotationPacket(buffer.readInt(), buffer.readFloat(), buffer.readFloat(), buffer.readFloat());
     }
 
@@ -41,13 +41,13 @@ public class CAerosmithRotationPacket implements IMessage<CAerosmithRotationPack
     public void handle(CAerosmithRotationPacket message, Supplier<NetworkEvent.Context> ctx) {
         if (ctx.get().getDirection() == NetworkDirection.PLAY_TO_SERVER) {
             ctx.get().enqueueWork(() -> {
-                ServerPlayerEntity sender = ctx.get().getSender();
+                ServerPlayer sender = ctx.get().getSender();
                 if (sender == null) return;
-                Entity entity = sender.world.getEntityByID(message.entityID);
+                Entity entity = sender.level.getEntity(message.entityID);
                 if (entity instanceof LivingEntity) {
-                    entity.rotationYaw = message.yaw;
-                    entity.rotationPitch = message.pitch;
-                    ((LivingEntity) entity).rotationYawHead = message.yawHead;
+                    entity.setYRot(message.yaw);
+                    entity.setXRot(message.pitch);
+                    ((LivingEntity) entity).yHeadRot = message.yawHead;
                 }
             });
         }

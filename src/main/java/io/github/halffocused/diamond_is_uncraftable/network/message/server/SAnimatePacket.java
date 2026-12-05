@@ -3,11 +3,11 @@ package io.github.halffocused.diamond_is_uncraftable.network.message.server;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.AbstractStandEntity;
 import io.github.halffocused.diamond_is_uncraftable.network.message.IMessage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.network.PacketBuffer;
-import net.minecraftforge.fml.network.NetworkDirection;
-import net.minecraftforge.fml.network.NetworkEvent;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkEvent;
 import software.bernie.geckolib3.core.IAnimatable;
 
 import java.util.function.Supplier;
@@ -27,24 +27,24 @@ public class SAnimatePacket implements IMessage<SAnimatePacket> {
     }
 
     @Override
-    public void encode(SAnimatePacket message, PacketBuffer buffer) {
+    public void encode(SAnimatePacket message, FriendlyByteBuf buffer) {
         buffer.writeInt(message.entityID);
-        buffer.writeString(message.animation);
+        buffer.writeUtf(message.animation);
         buffer.writeBoolean(message.shouldLoop);
     }
 
     @Override
-    public SAnimatePacket decode(PacketBuffer buffer) {
-        return new SAnimatePacket(buffer.readInt(), buffer.readString(), buffer.readBoolean());
+    public SAnimatePacket decode(FriendlyByteBuf buffer) {
+        return new SAnimatePacket(buffer.readInt(), buffer.readUtf(), buffer.readBoolean());
     }
 
     @Override
     public void handle(SAnimatePacket message, Supplier<NetworkEvent.Context> ctx) {
         if (ctx.get().getDirection() == NetworkDirection.PLAY_TO_CLIENT) {
             ctx.get().enqueueWork(() -> {
-                ClientWorld world = Minecraft.getInstance().world;
+                ClientLevel world = Minecraft.getInstance().level;
                 if (world == null) return;
-                Entity entity = world.getEntityByID(message.entityID);
+                Entity entity = world.getEntity(message.entityID);
                 if (!(entity instanceof IAnimatable)) return;
 
                 ((AbstractStandEntity) entity).setAnimation(message.animation, message.shouldLoop);

@@ -6,23 +6,23 @@ import io.github.halffocused.diamond_is_uncraftable.init.SoundInit;
 import io.github.halffocused.diamond_is_uncraftable.util.*;
 import io.github.halffocused.diamond_is_uncraftable.util.movesets.ChargeAttackFormat;
 import io.github.halffocused.diamond_is_uncraftable.util.movesets.HoveringMoveHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.MobEntity;
-import net.minecraft.entity.item.ItemEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.SoundCategory;
-import net.minecraft.util.SoundEvents;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.vector.Vector3d;
-import net.minecraft.util.text.StringTextComponent;
-import net.minecraft.world.Explosion;
-import net.minecraft.world.World;
-import net.minecraft.world.server.ServerWorld;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
 import software.bernie.geckolib3.core.IAnimatable;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -41,13 +41,13 @@ public class KillerQueenEntity extends AbstractStandEntity implements IAnimatabl
     public static final double explosionRange = 7;
 
     AttackFramedata leftPunchData = new AttackFramedata(20)
-            .addDamageFrame(13, 8, Vector3d.ZERO, 2.3, 2);
+            .addDamageFrame(13, 8, Vec3.ZERO, 2.3, 2);
 
     AttackFramedata rightPunchData = new AttackFramedata(20)
-            .addDamageFrame(13, 8, Vector3d.ZERO, 2.3, 2);
+            .addDamageFrame(13, 8, Vec3.ZERO, 2.3, 2);
 
     AttackFramedata barrageData = new AttackFramedata(32)
-            .generateInterval(6, 30, 3, 2, Vector3d.ZERO, 2.4, 4);
+            .generateInterval(6, 30, 3, 2, Vec3.ZERO, 2.4, 4);
 
     AttackFramedata bombData = new AttackFramedata(14)
             .addBombFrame(8, 3.2);
@@ -84,12 +84,12 @@ public class KillerQueenEntity extends AbstractStandEntity implements IAnimatabl
         return controller;
     }
 
-    public KillerQueenEntity(EntityType<? extends AbstractStandEntity> type, World world) {
-        super(type, world);
+    public KillerQueenEntity(EntityType<? extends AbstractStandEntity> type, Level level) {
+        super(type, level);
     }
 
     public void detonate() {
-        if (getMaster() == null || world.isRemote()) return;
+        if (getMaster() == null || level.isClientSide()) return;
         if(spendEnergy(65)) { //In conditional statements like this all other checks must precede the spendEnergy() method.
             controller.setMoveActive(5);
         }
@@ -97,23 +97,23 @@ public class KillerQueenEntity extends AbstractStandEntity implements IAnimatabl
 
     public void toggleSheerHeartAttack() {
 
-        if(!world.isRemote() && this.shaCount == 0 && spendEnergy(50)) {
-            SheerHeartAttackEntity sheerHeartAttackEntity = new SheerHeartAttackEntity(world, this, master);
-            sheerHeartAttackEntity.setPosition(master.getPosX(), master.getPosY() + master.getEyeHeight(), master.getPosZ());
-            sheerHeartAttackEntity.shoot(getMaster(), master.rotationPitch, master.rotationYaw, 0.35f, Float.MIN_VALUE);
-            world.addEntity(sheerHeartAttackEntity);
+        if(!level.isClientSide() && this.shaCount == 0 && spendEnergy(50)) {
+            SheerHeartAttackEntity sheerHeartAttackEntity = new SheerHeartAttackEntity(level, this, master);
+            sheerHeartAttackEntity.setPos(master.getX(), master.getY() + master.getEyeHeight(), master.getZ());
+            sheerHeartAttackEntity.shoot(getMaster(), master.getXRot(), master.getYRot(), 0.35f, Float.MIN_VALUE);
+            level.addFreshEntity(sheerHeartAttackEntity);
             shaCount++;
         }
 
     }
 
     public void turnItemOrBlockIntoBomb() {
-        if (getMaster() == null || world.isRemote || !getController().isActionable()) return;
+        if (getMaster() == null || level.isClientSide || !getController().isActionable()) return;
         Stand.getLazyOptional(master).ifPresent(props -> {
-            if (!master.isCrouching() && master.getHeldItemMainhand() != ItemStack.EMPTY) {
+            if (!master.isCrouching() && master.getMainHandItem() != ItemStack.EMPTY) {
                 controller.setMoveActive(7);
             } else if (master.isCrouching()) {
-                setBlockBombPosition = master.getPosition().add(0,-1,0);
+                setBlockBombPosition = master.blockPosition().offset(0,-1,0);
                 controller.setMoveActive(6);
             }
         });
@@ -131,7 +131,7 @@ public class KillerQueenEntity extends AbstractStandEntity implements IAnimatabl
 
         if(controller.isMoveActive()){
             if(controller.getActiveMove().getId() == 6){
-                setPosition(setBlockBombPosition.getX(), setBlockBombPosition.getY() + 1, setBlockBombPosition.getZ());
+                setPos(setBlockBombPosition.getX(), setBlockBombPosition.getY() + 1, setBlockBombPosition.getZ());
             }
 
             if(controller.getActiveMove().getId() == 8){
@@ -141,17 +141,17 @@ public class KillerQueenEntity extends AbstractStandEntity implements IAnimatabl
                     if(!bombEntity.isAlive()){
                         bombEntity = null;
                     }else{
-                        Vector3d executeVec = getPositionVec().add(getLookVec().normalize().scale(1.3));
-                        bombEntity.setPositionAndUpdate(executeVec.x, this.getPosY(), executeVec.z);
-                        if(bombEntity instanceof PlayerEntity){
-                            Util.applyUnactionableTicks((PlayerEntity) bombEntity, 1);
+                        Vec3 executeVec = position().add(getLookAngle().normalize().scale(1.3));
+                        bombEntity.teleportTo(executeVec.x, this.getY(), executeVec.z);
+                        if(bombEntity instanceof Player){
+                            Util.applyUnactionableTicks((Player) bombEntity, 1);
                         }
                     }
                 }
             }
 
             if(controller.getActiveMove().getId() == 5 && controller.getActiveMove().getFramedata().getTicker() <= 39){
-                Util.spawnParticle(this, 8, this.getPosX(), this.getPosY(), this.getPosZ(), 1.2, 2.5, 1.2, 1);
+                Util.spawnParticle(this, 8, this.getX(), this.getY(), this.getZ(), 1.2, 2.5, 1.2, 1);
             }
         }
 
@@ -159,7 +159,7 @@ public class KillerQueenEntity extends AbstractStandEntity implements IAnimatabl
 
     @Override
     public int getJabMoveId(){
-        return getRNG().nextBoolean() ? 1 : 2;
+        return getRandom().nextBoolean() ? 1 : 2;
     }
 
     @Override
@@ -173,52 +173,52 @@ public class KillerQueenEntity extends AbstractStandEntity implements IAnimatabl
         if (message1 == 1) {
             Stand stand = Stand.getCapabilityFromPlayer(master);
             Stand.getLazyOptional(master).ifPresent(props -> { //Remove bomb block if it was mined.
-                if (world.getBlockState(stand.getBlockPos()).isAir(world, stand.getBlockPos())) {
+                if (level.getBlockState(stand.getBlockPos()).isAir()) {
                     stand.setBlockPos(BlockPos.ZERO);
                 }
 
-                    for(ServerWorld currentWorld : getServer().getWorlds()){
+                    for(ServerLevel currentWorld : getServer().getAllLevels()){
 
-                        currentWorld.getEntities()
+                        java.util.stream.StreamSupport.stream(currentWorld.getAllEntities().spliterator(), false)
                             .filter(entity -> entity instanceof ItemEntity)
                             .forEach(entity -> {
                                 ItemEntity itemEntity = ((ItemEntity) entity);
-                                CompoundNBT nbt = itemEntity.getItem().getOrCreateTag();
-                                if (nbt.getBoolean("bomb") && nbt.getUniqueId("ownerUUID").equals(master.getUniqueID())) {
-                                    Util.standExplosion(master, this.world, entity.getPositionVec(), explosionRange, 3, maxExplosionDamage, minExplosionDamage);
-                                    entity.remove();
+                                CompoundTag nbt = itemEntity.getItem().getOrCreateTag();
+                                if (nbt.getBoolean("bomb") && nbt.getUUID("ownerUUID").equals(master.getUUID())) {
+                                    Util.standExplosion(master, this.level, entity.position(), explosionRange, 3, maxExplosionDamage, minExplosionDamage);
+                                    entity.discard();
                                 }
                             });
                     }
                     if (stand.getBlockPos() != BlockPos.ZERO) {
-                        if (!world.getChunkProvider().isChunkLoaded(world.getChunkAt(stand.getBlockPos()).getPos()))
+                        if (!level.getChunkSource().hasChunk(stand.getBlockPos().getX() >> 4, stand.getBlockPos().getZ() >> 4))
                             return;
-                        Util.standExplosion(master, this.world, new Vector3d(stand.getBlockPos().getX(), stand.getBlockPos().getY(), stand.getBlockPos().getZ()), explosionRange, 3, maxExplosionDamage, minExplosionDamage);
-                        StandChunkEffects.getLazyOptional(world.getChunkAt(master.getPosition())).ifPresent(standChunkEffects -> standChunkEffects.removeBombPos(master));
+                        Util.standExplosion(master, this.level, new Vec3(stand.getBlockPos().getX(), stand.getBlockPos().getY(), stand.getBlockPos().getZ()), explosionRange, 3, maxExplosionDamage, minExplosionDamage);
+                        StandChunkEffects.getLazyOptional(level.getChunkAt(master.blockPosition())).ifPresent(standChunkEffects -> standChunkEffects.removeBombPos(master));
                         removeFirstBombFromAll();
                     }
 
                     if (bombEntity != null) {
                         if (bombEntity.isAlive()) {
-                            if (bombEntity instanceof MobEntity) {
+                            if (bombEntity instanceof Mob) {
                                 if (stand.getGameTime() == -1) {
-                                    Util.standExplosionFX(master, this.world, bombEntity.getPositionVec());
-                                    bombEntity.remove();
+                                    Util.standExplosionFX(master, this.level, bombEntity.position());
+                                    bombEntity.discard();
                                     removeFirstBombFromAll();
                                 }
-                            } else if (bombEntity instanceof PlayerEntity) {
-                                Stand.getLazyOptional((PlayerEntity) bombEntity).ifPresent(bombProps -> {
-                                    Explosion explosion = new Explosion(bombEntity.world, master, bombEntity.getPosX(), bombEntity.getPosY(), bombEntity.getPosZ(), 4, true, Explosion.Mode.NONE);
-                                    ((PlayerEntity) bombEntity).spawnSweepParticles();
-                                    explosion.doExplosionB(true);
-                                    Util.spawnParticle(this, 5, bombEntity.getPosX(), bombEntity.getPosY(), bombEntity.getPosZ(), 1, 1, 1, 1);
-                                    Util.spawnParticle(this, 14, bombEntity.getPosX(), bombEntity.getPosY() + 1, bombEntity.getPosZ(), 1, 1, 1, 20);
-                                    Util.dealStandDamage(this, bombEntity, 15, Vector3d.ZERO, false);
+                            } else if (bombEntity instanceof Player) {
+                                Stand.getLazyOptional((Player) bombEntity).ifPresent(bombProps -> {
+                                    Explosion explosion = new Explosion(bombEntity.level, master, bombEntity.getX(), bombEntity.getY(), bombEntity.getZ(), 4, true, Explosion.BlockInteraction.NONE);
+                                    ((Player) bombEntity).sweepAttack();
+                                    explosion.finalizeExplosion(true);
+                                    Util.spawnParticle(this, 5, bombEntity.getX(), bombEntity.getY(), bombEntity.getZ(), 1, 1, 1, 1);
+                                    Util.spawnParticle(this, 14, bombEntity.getX(), bombEntity.getY() + 1, bombEntity.getZ(), 1, 1, 1, 20);
+                                    Util.dealStandDamage(this, bombEntity, 15, Vec3.ZERO, false);
                                     removeFirstBombFromAll();
                                 });
                             }
                             if (!master.isCreative() && !master.isSpectator())
-                                master.getFoodStats().addStats(-2, 0);
+                                master.getFoodData().eat(-2, 0);
                         }
                     }
             });
@@ -228,44 +228,44 @@ public class KillerQueenEntity extends AbstractStandEntity implements IAnimatabl
             removeFirstBombFromAll();
             Stand props = Stand.getCapabilityFromPlayer(master);
             props.setBlockPos(setBlockBombPosition);
-            StandChunkEffects.getLazyOptional(world.getChunkAt(master.getPosition())).ifPresent(standChunkEffects -> standChunkEffects.addBombPos(master, setBlockBombPosition));
+            StandChunkEffects.getLazyOptional(level.getChunkAt(master.blockPosition())).ifPresent(standChunkEffects -> standChunkEffects.addBombPos(master, setBlockBombPosition));
             props.setAbilityUseCount(1);
         }
 
         if(message1 == 3){
             removeFirstBombFromAll();
             Stand props = Stand.getCapabilityFromPlayer(master);
-            if (master.getHeldItemMainhand().getCount() > 1) {
-                if (master.inventory.getStackInSlot(master.inventory.getBestHotbarSlot()).isEmpty()) {
-                    ItemStack stack = master.getHeldItemMainhand().copy();
-                    stack.shrink(master.getHeldItemMainhand().getCount() - 1);
+            if (master.getMainHandItem().getCount() > 1) {
+                if (master.getInventory().getItem(master.getInventory().getSuitableHotbarSlot()).isEmpty()) {
+                    ItemStack stack = master.getMainHandItem().copy();
+                    stack.shrink(master.getMainHandItem().getCount() - 1);
                     stack.getOrCreateTag().putBoolean("bomb", true);
-                    stack.getOrCreateTag().putUniqueId("ownerUUID", master.getUniqueID());
-                    master.getHeldItemMainhand().shrink(1);
-                    stack.setDisplayName(new StringTextComponent("Bomb"));
-                    master.inventory.add(master.inventory.getBestHotbarSlot(), stack);
+                    stack.getOrCreateTag().putUUID("ownerUUID", master.getUUID());
+                    master.getMainHandItem().shrink(1);
+                    stack.setHoverName(new TextComponent("Bomb"));
+                    master.getInventory().add(master.getInventory().getSuitableHotbarSlot(), stack);
                 }
-            } else if (master.getHeldItemMainhand().getCount() == 1) {
-                master.getHeldItemMainhand().getOrCreateTag().putBoolean("bomb", true);
-                master.getHeldItemMainhand().getOrCreateTag().putUniqueId("ownerUUID", master.getUniqueID());
-                master.getHeldItemMainhand().setDisplayName(new StringTextComponent("Bomb"));
+            } else if (master.getMainHandItem().getCount() == 1) {
+                master.getMainHandItem().getOrCreateTag().putBoolean("bomb", true);
+                master.getMainHandItem().getOrCreateTag().putUUID("ownerUUID", master.getUUID());
+                master.getMainHandItem().setHoverName(new TextComponent("Bomb"));
             }
         }
 
 
         if(message1 == 4) {
-            if(!world.isRemote()) {
+            if(!level.isClientSide()) {
                 if (bombEntity != null) {
-                    if (bombEntity instanceof PlayerEntity) {
-                        Util.spawnParticle(this, 5, bombEntity.getPosX(), bombEntity.getPosY(), bombEntity.getPosZ(), 1, 1, 1, 1);
-                        Util.spawnParticle(this, 14, bombEntity.getPosX(), bombEntity.getPosY() + 1, bombEntity.getPosZ(), 1, 1, 1, 20);
-                        world.playSound(null, master.getPosition(), SoundEvents.ENTITY_GENERIC_EXPLODE, SoundCategory.BLOCKS, 1, 1);
-                        bombEntity.attackEntityFrom(DamageSource.causeExplosionDamage(master), Float.MAX_VALUE);
+                    if (bombEntity instanceof Player) {
+                        Util.spawnParticle(this, 5, bombEntity.getX(), bombEntity.getY(), bombEntity.getZ(), 1, 1, 1, 1);
+                        Util.spawnParticle(this, 14, bombEntity.getX(), bombEntity.getY() + 1, bombEntity.getZ(), 1, 1, 1, 20);
+                        level.playSound(null, master.blockPosition(), SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 1, 1);
+                        bombEntity.hurt(DamageSource.explosion(master), Float.MAX_VALUE);
                     } else {
-                        world.playSound(null, master.getPosition(), SoundEvents.ENTITY_GENERIC_EXPLODE, SoundCategory.BLOCKS, 1, 1);
-                        Util.spawnParticle(this, 5, bombEntity.getPosX(), bombEntity.getPosY(), bombEntity.getPosZ(), 1, 1, 1, 1);
-                        Util.spawnParticle(this, 14, bombEntity.getPosX(), bombEntity.getPosY() + 1, bombEntity.getPosZ(), 1, 1, 1, 20);
-                        bombEntity.remove();
+                        level.playSound(null, master.blockPosition(), SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 1, 1);
+                        Util.spawnParticle(this, 5, bombEntity.getX(), bombEntity.getY(), bombEntity.getZ(), 1, 1, 1, 1);
+                        Util.spawnParticle(this, 14, bombEntity.getX(), bombEntity.getY() + 1, bombEntity.getZ(), 1, 1, 1, 20);
+                        bombEntity.discard();
                     }
                 }
                 bombEntity = null;
@@ -274,7 +274,7 @@ public class KillerQueenEntity extends AbstractStandEntity implements IAnimatabl
         }
 
         if(message1 == 5){
-            world.playSound(null, this.getPosition(), SoundInit.DETONATION_CLICK.get(), SoundCategory.NEUTRAL, 2f, 1);
+            level.playSound(null, this.blockPosition(), SoundInit.DETONATION_CLICK.get(), SoundSource.NEUTRAL, 2f, 1);
         }
 
     }
@@ -306,28 +306,28 @@ public class KillerQueenEntity extends AbstractStandEntity implements IAnimatabl
         Stand stand = Stand.getCapabilityFromPlayer(master);
         stand.setBombEntityId(0);
 
-        for (ServerWorld currentWorld : getServer().getWorlds()) {
-            currentWorld.loadedTileEntityList
+        for (ServerLevel currentWorld : getServer().getAllLevels()) {
+            Util.loadedBlockEntities(currentWorld)
                     .forEach(tile -> {
 
                         processes.getAndIncrement();
                         if(processes.get() > 1000){
                             return;
                         }
-                        if (tile instanceof LockableTileEntity && !((LockableTileEntity) tile).isEmpty()) {
-                            int size = ((LockableTileEntity) tile).getSizeInventory();
+                        if (tile instanceof BaseContainerBlockEntity && !((BaseContainerBlockEntity) tile).isEmpty()) {
+                            int size = ((BaseContainerBlockEntity) tile).getContainerSize();
                             for (int i = 0; i < size; i++) {
-                                if (((LockableTileEntity) tile).getStackInSlot(i).getOrCreateTag().getBoolean("bomb") && ((LockableTileEntity) tile).getStackInSlot(i).getOrCreateTag().getUniqueId("ownerUUID").equals(master.getUniqueID())) {
-                                    tile.markDirty();
-                                    ((LockableTileEntity) tile).getStackInSlot(i).getOrCreateTag().remove("bomb");
-                                    ((LockableTileEntity) tile).getStackInSlot(i).getOrCreateTag().remove("ownerUUID");
-                                    ((LockableTileEntity) tile).getStackInSlot(i).clearCustomName();
+                                if (((BaseContainerBlockEntity) tile).getItem(i).getOrCreateTag().getBoolean("bomb") && ((BaseContainerBlockEntity) tile).getItem(i).getOrCreateTag().getUUID("ownerUUID").equals(master.getUUID())) {
+                                    tile.setChanged();
+                                    ((BaseContainerBlockEntity) tile).getItem(i).getOrCreateTag().remove("bomb");
+                                    ((BaseContainerBlockEntity) tile).getItem(i).getOrCreateTag().remove("ownerUUID");
+                                    ((BaseContainerBlockEntity) tile).getItem(i).clearCustomName();
                                 }
                             }
                         }
                     });
 
-            currentWorld.getEntities()
+            java.util.stream.StreamSupport.stream(currentWorld.getAllEntities().spliterator(), false)
                     .filter(entity -> entity instanceof ItemEntity)
                     .forEach(entity -> {
 
@@ -340,8 +340,8 @@ public class KillerQueenEntity extends AbstractStandEntity implements IAnimatabl
                                     effects.setBomb(false);
                                     ItemStack item = ((ItemEntity) entity).getItem();
 
-                                    CompoundNBT nbt = item.getOrCreateTag();
-                                    if (nbt.getUniqueId("ownerUUID").equals(master.getUniqueID())) {
+                                    CompoundTag nbt = item.getOrCreateTag();
+                                    if (nbt.getUUID("ownerUUID").equals(master.getUUID())) {
                                         nbt.remove("bomb");
                                         nbt.remove("ownerUUID");
                                         item.clearCustomName();
@@ -349,7 +349,7 @@ public class KillerQueenEntity extends AbstractStandEntity implements IAnimatabl
                                 });
                             });
 
-            currentWorld.getEntities()
+            java.util.stream.StreamSupport.stream(currentWorld.getAllEntities().spliterator(), false)
                     .filter(entity -> entity instanceof LivingEntity)
                     .forEach(entity -> {
 
@@ -358,73 +358,73 @@ public class KillerQueenEntity extends AbstractStandEntity implements IAnimatabl
                             return;
                         }
 
-                        if (entity instanceof PlayerEntity) {
-                            PlayerEntity playerEntity = (PlayerEntity) entity;
+                        if (entity instanceof Player) {
+                            Player playerEntity = (Player) entity;
 
-                            for (int i = 0; i < playerEntity.getInventoryEnderChest().getSizeInventory(); i++) {
-                                if (playerEntity.getInventoryEnderChest().getStackInSlot(i).getOrCreateTag().getBoolean("bomb") && playerEntity.getInventoryEnderChest().getStackInSlot(i).getOrCreateTag().getUniqueId("ownerUUID").equals(master.getUniqueID())) {
-                                    playerEntity.getInventoryEnderChest().markDirty();
-                                    playerEntity.getInventoryEnderChest().getStackInSlot(i).getOrCreateTag().remove("bomb");
-                                    playerEntity.getInventoryEnderChest().getStackInSlot(i).getOrCreateTag().remove("ownerUUID");
-                                    playerEntity.getInventoryEnderChest().getStackInSlot(i).clearCustomName();
+                            for (int i = 0; i < playerEntity.getEnderChestInventory().getContainerSize(); i++) {
+                                if (playerEntity.getEnderChestInventory().getItem(i).getOrCreateTag().getBoolean("bomb") && playerEntity.getEnderChestInventory().getItem(i).getOrCreateTag().getUUID("ownerUUID").equals(master.getUUID())) {
+                                    playerEntity.getEnderChestInventory().setChanged();
+                                    playerEntity.getEnderChestInventory().getItem(i).getOrCreateTag().remove("bomb");
+                                    playerEntity.getEnderChestInventory().getItem(i).getOrCreateTag().remove("ownerUUID");
+                                    playerEntity.getEnderChestInventory().getItem(i).clearCustomName();
                                 }
                             }
 
-                            for (ItemStack stack : playerEntity.inventory.mainInventory) {
+                            for (ItemStack stack : playerEntity.getInventory().items) {
 
                                 processes.getAndIncrement();
                                 if (processes.get() > 1000) {
                                     return;
                                 }
 
-                                if (stack.getOrCreateTag().getBoolean("bomb") && stack.getOrCreateTag().getUniqueId("ownerUUID").equals(master.getUniqueID())) {
-                                    CompoundNBT nbt = stack.getOrCreateTag();
-                                    playerEntity.inventory.markDirty();
+                                if (stack.getOrCreateTag().getBoolean("bomb") && stack.getOrCreateTag().getUUID("ownerUUID").equals(master.getUUID())) {
+                                    CompoundTag nbt = stack.getOrCreateTag();
+                                    playerEntity.getInventory().setChanged();
                                     nbt.remove("bomb");
                                     nbt.remove("ownerUUID");
                                     stack.clearCustomName();
                                 }
                             }
-                            for (ItemStack stack : playerEntity.inventory.offHandInventory) {
+                            for (ItemStack stack : playerEntity.getInventory().offhand) {
 
                                 processes.getAndIncrement();
                                 if (processes.get() > 1000) {
                                     return;
                                 }
 
-                                if (stack.getOrCreateTag().getBoolean("bomb") && stack.getOrCreateTag().getUniqueId("ownerUUID").equals(master.getUniqueID())) {
-                                    CompoundNBT nbt = stack.getOrCreateTag();
-                                    playerEntity.inventory.markDirty();
+                                if (stack.getOrCreateTag().getBoolean("bomb") && stack.getOrCreateTag().getUUID("ownerUUID").equals(master.getUUID())) {
+                                    CompoundTag nbt = stack.getOrCreateTag();
+                                    playerEntity.getInventory().setChanged();
                                     nbt.remove("bomb");
                                     nbt.remove("ownerUUID");
                                     stack.clearCustomName();
                                 }
                             }
-                            for (ItemStack stack : playerEntity.inventory.armorInventory) {
+                            for (ItemStack stack : playerEntity.getInventory().armor) {
 
                                 processes.getAndIncrement();
                                 if (processes.get() > 1000) {
                                     return;
                                 }
 
-                                if (stack.getOrCreateTag().getBoolean("bomb") && stack.getOrCreateTag().getUniqueId("ownerUUID").equals(master.getUniqueID())) {
-                                    CompoundNBT nbt = stack.getOrCreateTag();
-                                    playerEntity.inventory.markDirty();
+                                if (stack.getOrCreateTag().getBoolean("bomb") && stack.getOrCreateTag().getUUID("ownerUUID").equals(master.getUUID())) {
+                                    CompoundTag nbt = stack.getOrCreateTag();
+                                    playerEntity.getInventory().setChanged();
                                     nbt.remove("bomb");
                                     nbt.remove("ownerUUID");
                                     stack.clearCustomName();
                                 }
                             }
                         } else {
-                            for (ItemStack stack : entity.getEquipmentAndArmor()) {
+                            for (ItemStack stack : entity.getAllSlots()) {
 
                                 processes.getAndIncrement();
                                 if (processes.get() > 1000) {
                                     return;
                                 }
 
-                                CompoundNBT nbt = stack.getOrCreateTag();
-                                if (nbt.getBoolean("bomb") && nbt.getUniqueId("ownerUUID").equals(master.getUniqueID())) {
+                                CompoundTag nbt = stack.getOrCreateTag();
+                                if (nbt.getBoolean("bomb") && nbt.getUUID("ownerUUID").equals(master.getUUID())) {
                                     nbt.remove("bomb");
                                     nbt.remove("ownerUUID");
                                     stack.clearCustomName();
@@ -432,7 +432,7 @@ public class KillerQueenEntity extends AbstractStandEntity implements IAnimatabl
                             }
                         }
                     });
-            currentWorld.getEntities()
+            java.util.stream.StreamSupport.stream(currentWorld.getAllEntities().spliterator(), false)
                     .filter(entity -> entity instanceof ItemFrameEntity)
                     .forEach(itemFrame -> {
 
@@ -442,8 +442,8 @@ public class KillerQueenEntity extends AbstractStandEntity implements IAnimatabl
                         }
 
                         ItemFrameEntity frame = (ItemFrameEntity) itemFrame;
-                        if (frame.getDisplayedItem().getOrCreateTag().getBoolean("bomb") && frame.getDisplayedItem().getOrCreateTag().getUniqueId("ownerUUID").equals(master.getUniqueID())) {
-                            CompoundNBT nbt = frame.getDisplayedItem().getOrCreateTag();
+                        if (frame.getDisplayedItem().getOrCreateTag().getBoolean("bomb") && frame.getDisplayedItem().getOrCreateTag().getUUID("ownerUUID").equals(master.getUUID())) {
+                            CompoundTag nbt = frame.getDisplayedItem().getOrCreateTag();
                             nbt.remove("bomb");
                             nbt.remove("ownerUUID");
                             frame.getDisplayedItem().clearCustomName();

@@ -3,10 +3,10 @@ package io.github.halffocused.diamond_is_uncraftable.network.message.server;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.SilverChariotEntity;
 import io.github.halffocused.diamond_is_uncraftable.network.message.IMessage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.entity.Entity;
-import net.minecraft.network.PacketBuffer;
-import net.minecraftforge.fml.network.NetworkDirection;
-import net.minecraftforge.fml.network.NetworkEvent;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
@@ -23,7 +23,7 @@ public class SSyncSilverChariotArmorPacket implements IMessage<SSyncSilverChario
     }
 
     @Override
-    public SSyncSilverChariotArmorPacket decode(PacketBuffer buffer) {
+    public SSyncSilverChariotArmorPacket decode(FriendlyByteBuf buffer) {
         return new SSyncSilverChariotArmorPacket(buffer.readInt(), buffer.readBoolean());
     }
 
@@ -31,8 +31,8 @@ public class SSyncSilverChariotArmorPacket implements IMessage<SSyncSilverChario
     public void handle(SSyncSilverChariotArmorPacket message, Supplier<NetworkEvent.Context> ctx) {
         if (ctx.get().getDirection() == NetworkDirection.PLAY_TO_CLIENT) {
             ctx.get().enqueueWork(() -> {
-                if (Minecraft.getInstance().world == null) return;
-                Entity entity = Minecraft.getInstance().world.getEntityByID(message.standID);
+                if (Minecraft.getInstance().level == null) return;
+                Entity entity = Minecraft.getInstance().level.getEntity(message.standID);
                 if (entity != null)
                     if (entity instanceof SilverChariotEntity)
                         ((SilverChariotEntity) entity).putHasArmor(message.hasArmor);
@@ -42,7 +42,7 @@ public class SSyncSilverChariotArmorPacket implements IMessage<SSyncSilverChario
     }
 
     @Override
-    public void encode(SSyncSilverChariotArmorPacket message, PacketBuffer buffer) {
+    public void encode(SSyncSilverChariotArmorPacket message, FriendlyByteBuf buffer) {
         buffer.writeInt(message.standID);
         buffer.writeBoolean(message.hasArmor);
     }

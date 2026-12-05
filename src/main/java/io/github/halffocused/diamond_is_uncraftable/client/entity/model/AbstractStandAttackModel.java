@@ -1,12 +1,13 @@
 package io.github.halffocused.diamond_is_uncraftable.client.entity.model;
 
-import com.mojang.blaze3d.matrix.MatrixStack;
-import com.mojang.blaze3d.vertex.IVertexBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.attack.AbstractStandAttackEntity;
-import net.minecraft.client.renderer.entity.model.EntityModel;
-import net.minecraft.client.renderer.model.ModelRenderer;
+import net.minecraft.client.model.EntityModel;
 
 public abstract class AbstractStandAttackModel<T extends AbstractStandAttackEntity> extends EntityModel<T> {
+    public int textureWidth = 64;
+    public int textureHeight = 32;
     protected void setRotationAngle(ModelRenderer modelRenderer, float x, float y, float z) {
         modelRenderer.rotateAngleX = x;
         modelRenderer.rotateAngleY = y;
@@ -14,12 +15,12 @@ public abstract class AbstractStandAttackModel<T extends AbstractStandAttackEnti
     }
 
     @Override
-    public void setRotationAngles(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        getAttackModel().rotateAngleY = entity.prevRotationYaw + (entity.rotationYaw - entity.prevRotationYaw) * ageInTicks - 90;
+    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+        getAttackModel().rotateAngleY = entity.yRotO + (entity.getYRot() - entity.yRotO) * ageInTicks - 90;
     }
 
     @Override
-    public void render(MatrixStack matrixStack, IVertexBuilder buffer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+    public void renderToBuffer(PoseStack matrixStack, VertexConsumer buffer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
         getAttackModel().render(matrixStack, buffer, packedLight, packedOverlay);
     }
 

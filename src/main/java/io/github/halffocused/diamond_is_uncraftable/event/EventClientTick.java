@@ -1,6 +1,6 @@
 package io.github.halffocused.diamond_is_uncraftable.event;
 
-import com.mojang.blaze3d.matrix.MatrixStack;
+import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.halffocused.diamond_is_uncraftable.DiamondIsUncraftable;
 import io.github.halffocused.diamond_is_uncraftable.capability.Stand;
 import io.github.halffocused.diamond_is_uncraftable.client.gui.*;
@@ -9,13 +9,13 @@ import io.github.halffocused.diamond_is_uncraftable.item.StandDiscItem;
 import io.github.halffocused.diamond_is_uncraftable.network.message.client.CAerosmithRotationPacket;
 import io.github.halffocused.diamond_is_uncraftable.util.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.entity.player.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.vector.Vector3d;
-import net.minecraft.util.text.StringTextComponent;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.network.chat.TextComponent;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.*;
 import net.minecraftforge.common.MinecraftForge;
@@ -54,23 +54,23 @@ public class EventClientTick {
     @SubscribeEvent
     public static void clientTick(TickEvent.ClientTickEvent event) {
         if (Minecraft.getInstance().player == null) return;
-        ClientPlayerEntity player = Minecraft.getInstance().player;
+        LocalPlayer player = Minecraft.getInstance().player;
 
         Stand.getLazyOptional(player).ifPresent(stand -> {
 
-            if (Minecraft.getInstance().world == null) return;
+            if (Minecraft.getInstance().level == null) return;
 
             if (stand.getExperiencingTimeStop()) {
-                Minecraft.getInstance().gameRenderer.loadShader(new ResourceLocation(DiamondIsUncraftable.MOD_ID, "shaders/timestop.json"));
+                Minecraft.getInstance().gameRenderer.loadEffect(new ResourceLocation(DiamondIsUncraftable.MOD_ID, "shaders/timestop.json"));
             } else {
-                Minecraft.getInstance().gameRenderer.stopUseShader();
+                Minecraft.getInstance().gameRenderer.shutdownEffect();
             }
             if (stand.getInstantTimeStopFrame() > 0) {
-                Minecraft.getInstance().gameRenderer.loadShader(new ResourceLocation(DiamondIsUncraftable.MOD_ID, "shaders/timestop.json"));
+                Minecraft.getInstance().gameRenderer.loadEffect(new ResourceLocation(DiamondIsUncraftable.MOD_ID, "shaders/timestop.json"));
             }
             if (!player.isSpectator() && !stand.getStandOn())
-                if (Minecraft.getInstance().renderViewEntity != player)
-                    Minecraft.getInstance().setRenderViewEntity(player);
+                if (Minecraft.getInstance().getCameraEntity() != player)
+                    Minecraft.getInstance().setCameraEntity(player);
         });
     }
 
@@ -78,7 +78,7 @@ public class EventClientTick {
     public static void renderGameOverlay(RenderGameOverlayEvent.Post event) {
         if (event.getType() != RenderGameOverlayEvent.ElementType.ALL) return;
         new TimeSkipEffectGUI().renderEffect();
-        new BitesTheDustGUI().render(event.getMatrixStack());
+        new BitesTheDustGUI().renderToBuffer(event.getMatrixStack());
         new BitesTheDustEffectGUI().renderEffect();
     }
 
@@ -101,7 +101,19 @@ public class EventClientTick {
                     break;
                 }
                 case Util.StandID.THE_WORLD: {
-                    standName = "The World";
+                    standName = "The Level";
+                    break;
+                }
+                case Util.StandID.STAR_PLATINUM: {
+                    standName = "Star Platinum";
+                    break;
+                }
+                case Util.StandID.PURPLE_HAZE: {
+                    standName = "Purple Haze";
+                    break;
+                }
+                case Util.StandID.WHITESNAKE: {
+                    standName = "Whitesnake";
                     break;
                 }
                 case Util.StandID.SILVER_CHARIOT: {
@@ -110,19 +122,16 @@ public class EventClientTick {
                 }
             }
         if (!standName.equals(""))
-            event.getToolTip().add(new StringTextComponent(standName));
+            event.getToolTip().add(new TextComponent(standName));
     }
 
     @SubscribeEvent
     public void onRenderExperienceBar(RenderGameOverlayEvent.Pre event)
     {
-        if (event.getType() == RenderGameOverlayEvent.ElementType.EXPERIENCE && !mc.player.isRidingHorse())
+        if (event.getType() == RenderGameOverlayEvent.ElementType.ALL && !(mc.player.getVehicle() instanceof net.minecraft.world.entity.animal.horse.AbstractHorse))
         {
             Stand.getLazyOptional(mc.player).ifPresent(stand -> {
                 if(stand.getStandID() != 0){
-                    if(stand.getStandOn()) {
-                        event.setCanceled(true);
-                    }
                     new StandEnergyGUI().renderEnergyBar(event.getMatrixStack());
                 }
             });
@@ -131,8 +140,8 @@ public class EventClientTick {
 
     @SubscribeEvent
     public void entityFogDensityEvent(EntityViewRenderEvent.FogDensity event){
-        if(event.getInfo().getRenderViewEntity() != null){
-            if(event.getInfo().getRenderViewEntity() instanceof PlayerEntity){
+        if(event.getCamera() != null){
+            if(event.getCamera().getEntity() instanceof Player){
                 Stand.getLazyOptional(mc.player).ifPresent(stand -> {
                     if(stand.getExperiencingTimeSkip()){
                         event.setCanceled(true);
@@ -145,8 +154,8 @@ public class EventClientTick {
 
     @SubscribeEvent
     public void entityFogColorEvent(EntityViewRenderEvent.FogColors event){
-        if(event.getInfo().getRenderViewEntity() != null){
-            if(event.getInfo().getRenderViewEntity() instanceof PlayerEntity){
+        if(event.getCamera() != null){
+            if(event.getCamera().getEntity() instanceof Player){
                 Stand.getLazyOptional(mc.player).ifPresent(stand -> {
                     if(stand.getExperiencingTimeSkip()){
                         event.setRed(0f);

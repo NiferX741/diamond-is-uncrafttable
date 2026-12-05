@@ -3,7 +3,7 @@ package io.github.halffocused.diamond_is_uncraftable.client.entity.model;
 import io.github.halffocused.diamond_is_uncraftable.DiamondIsUncraftable;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.KillerQueenBitesTheDustEntity;
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.KillerQueenEntity;
-import net.minecraft.util.ResourceLocation;
+import net.minecraft.resources.ResourceLocation;
 import software.bernie.geckolib3.model.AnimatedGeoModel;
 
 public class KillerQueenBitesTheDustModel extends AnimatedGeoModel<KillerQueenBitesTheDustEntity> {

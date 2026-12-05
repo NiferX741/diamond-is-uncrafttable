@@ -1,23 +1,23 @@
 package io.github.halffocused.diamond_is_uncraftable.client.gui;
 
-import com.mojang.blaze3d.matrix.MatrixStack;
+import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.halffocused.diamond_is_uncraftable.capability.BitesTheDustCapability;
 import io.github.halffocused.diamond_is_uncraftable.util.globalabilities.BitesTheDustHelper;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.AbstractGui;
+import net.minecraft.client.gui.GuiComponent;
 
 @SuppressWarnings("unused")
-public class BitesTheDustGUI extends AbstractGui {
+public class BitesTheDustGUI extends GuiComponent {
     public static final Minecraft mc = Minecraft.getInstance();
 
-    protected void renderString(MatrixStack stack, String text, int... position) {
+    protected void renderString(PoseStack stack, String text, int... position) {
         if (position.length < 2)
-            drawString(stack, mc.fontRenderer, text, 4, 4, 0xFFFFFF);
+            drawString(stack, mc.font, text, 4, 4, 0xFFFFFF);
         else if (position.length == 2)
-            drawString(stack, mc.fontRenderer, text, position[0], position[1], 0xFFFFFF);
+            drawString(stack, mc.font, text, position[0], position[1], 0xFFFFFF);
     }
 
-    public void render(MatrixStack stack) {
+    public void renderToBuffer(PoseStack stack) {
         assert mc.player != null;
         BitesTheDustCapability.getLazyOptional(mc.player).ifPresent(standEffects -> {
             if(!standEffects.isEmpty()) {

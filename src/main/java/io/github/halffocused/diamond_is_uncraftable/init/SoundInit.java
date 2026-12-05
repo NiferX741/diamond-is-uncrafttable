@@ -1,9 +1,9 @@
 package io.github.halffocused.diamond_is_uncraftable.init;
 
 import io.github.halffocused.diamond_is_uncraftable.DiamondIsUncraftable;
-import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.SoundEvent;
-import net.minecraftforge.fml.RegistryObject;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraftforge.registries.RegistryObject;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 
@@ -27,7 +27,7 @@ public class SoundInit {
     public static final RegistryObject<SoundEvent> DETONATION_CLICK = SOUNDS.register("kq_click", () -> new SoundEvent(new ResourceLocation(DiamondIsUncraftable.MOD_ID, "kq_click")));
 
     /*
-    The World
+    The Level
      */
     public static final RegistryObject<SoundEvent> THE_WORLD_TIME_STOP = SOUNDS.register("twstop", () -> new SoundEvent(new ResourceLocation(DiamondIsUncraftable.MOD_ID, "twstop")));
     public static final RegistryObject<SoundEvent> THE_WORLD_TIME_RESUME = SOUNDS.register("twresume", () -> new SoundEvent(new ResourceLocation(DiamondIsUncraftable.MOD_ID, "twresume")));

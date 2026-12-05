@@ -2,11 +2,11 @@ package io.github.halffocused.diamond_is_uncraftable.network.message.client;
 
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.AbstractStandEntity;
 import io.github.halffocused.diamond_is_uncraftable.network.message.IMessage;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.network.PacketBuffer;
-import net.minecraft.world.World;
-import net.minecraftforge.fml.network.NetworkDirection;
-import net.minecraftforge.fml.network.NetworkEvent.Context;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.level.Level;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkEvent.Context;
 
 import java.util.function.Supplier;
 
@@ -31,12 +31,12 @@ public class CStandMasterMovementPacket implements IMessage<CStandMasterMovement
     public void handle(CStandMasterMovementPacket message, Supplier<Context> ctx) {
         if (ctx.get().getDirection() == NetworkDirection.PLAY_TO_SERVER) {
             ctx.get().enqueueWork(() -> {
-                PlayerEntity sender = ctx.get().getSender();
+                Player sender = ctx.get().getSender();
                 assert sender != null;
-                World world = sender.world;
+                Level world = sender.level;
                 if (world != null)
-                    if (!world.isRemote) {
-                        world.getServer().getWorld(sender.world.getDimensionKey()).getEntities()
+                    if (!world.isClientSide) {
+                        java.util.stream.StreamSupport.stream(world.getServer().getLevel(sender.level.dimension()).getAllEntities().spliterator(), false)
                                 .filter(entity -> entity instanceof AbstractStandEntity)
                                 .filter(entity -> ((AbstractStandEntity) entity).getMaster().equals(sender))
                                 .forEach(entity -> {
@@ -91,15 +91,15 @@ public class CStandMasterMovementPacket implements IMessage<CStandMasterMovement
     }
 
     @Override
-    public void encode(CStandMasterMovementPacket message, PacketBuffer buffer) {
-        buffer.writeEnumValue(message.direction);
+    public void encode(CStandMasterMovementPacket message, FriendlyByteBuf buffer) {
+        buffer.writeEnum(message.direction);
 
     }
 
     @Override
-    public CStandMasterMovementPacket decode(PacketBuffer buffer) {
+    public CStandMasterMovementPacket decode(FriendlyByteBuf buffer) {
         return new CStandMasterMovementPacket(
-                buffer.readEnumValue(Direction.class)
+                buffer.readEnum(Direction.class)
         );
     }
 

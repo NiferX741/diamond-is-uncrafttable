@@ -5,24 +5,24 @@ import io.github.halffocused.diamond_is_uncraftable.event.custom.AbilityEvent;
 import io.github.halffocused.diamond_is_uncraftable.init.SoundInit;
 import io.github.halffocused.diamond_is_uncraftable.network.message.IMessage;
 import io.github.halffocused.diamond_is_uncraftable.util.Util;
-import net.minecraft.entity.player.ServerPlayerEntity;
-import net.minecraft.network.PacketBuffer;
-import net.minecraft.util.SoundCategory;
-import net.minecraft.util.text.ChatType;
-import net.minecraft.util.text.StringTextComponent;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.network.chat.ChatType;
+import net.minecraft.network.chat.TextComponent;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.network.NetworkDirection;
-import net.minecraftforge.fml.network.NetworkEvent;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
 public class CToggleAbilityPacket implements IMessage<CToggleAbilityPacket> {
     @Override
-    public void encode(CToggleAbilityPacket message, PacketBuffer buffer) {
+    public void encode(CToggleAbilityPacket message, FriendlyByteBuf buffer) {
     }
 
     @Override
-    public CToggleAbilityPacket decode(PacketBuffer buffer) {
+    public CToggleAbilityPacket decode(FriendlyByteBuf buffer) {
         return new CToggleAbilityPacket();
     }
 
@@ -30,7 +30,7 @@ public class CToggleAbilityPacket implements IMessage<CToggleAbilityPacket> {
     public void handle(CToggleAbilityPacket message, Supplier<NetworkEvent.Context> ctx) {
         if (ctx.get().getDirection() == NetworkDirection.PLAY_TO_SERVER) {
             ctx.get().enqueueWork(() -> {
-                ServerPlayerEntity sender = ctx.get().getSender();
+                ServerPlayer sender = ctx.get().getSender();
                 if (sender == null) return;
                 Stand.getLazyOptional(sender).ifPresent(props -> {
                     int standID = props.getStandID();
@@ -42,10 +42,11 @@ public class CToggleAbilityPacket implements IMessage<CToggleAbilityPacket> {
                         switch (standID) {
                             case Util.StandID.KING_CRIMSON:
                             case Util.StandID.THE_WORLD:
+                            case Util.StandID.STAR_PLATINUM:
                             case Util.StandID.KILLER_QUEEN:
                                 break;
                             default: {
-                                sender.sendStatusMessage(new StringTextComponent("Ability: ON"), true);
+                                sender.displayClientMessage(new TextComponent("Ability: ON"), true);
                                 break;
                             }
                         }
@@ -53,10 +54,11 @@ public class CToggleAbilityPacket implements IMessage<CToggleAbilityPacket> {
                         switch (standID) {
                             case Util.StandID.KING_CRIMSON:
                             case Util.StandID.THE_WORLD:
+                            case Util.StandID.STAR_PLATINUM:
                             case Util.StandID.KILLER_QUEEN:
                                 break;
                             default: {
-                                sender.sendStatusMessage(new StringTextComponent("Ability: OFF"), true);
+                                sender.displayClientMessage(new TextComponent("Ability: OFF"), true);
                                 break;
                             }
                         }

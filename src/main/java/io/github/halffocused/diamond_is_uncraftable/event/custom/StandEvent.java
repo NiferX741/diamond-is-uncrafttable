@@ -1,7 +1,7 @@
 package io.github.halffocused.diamond_is_uncraftable.event.custom;
 
 import io.github.halffocused.diamond_is_uncraftable.entity.stand.AbstractStandEntity;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.Cancelable;
 
@@ -13,13 +13,13 @@ import javax.annotation.Nullable;
 public class StandEvent extends PlayerEvent {
     private final AbstractStandEntity stand;
 
-    public StandEvent(PlayerEntity player, AbstractStandEntity stand) {
+    public StandEvent(Player player, AbstractStandEntity stand) {
         super(player);
         this.stand = stand;
     }
 
     @Override
-    public PlayerEntity getPlayer() {
+    public Player getPlayer() {
         return super.getPlayer();
     }
 
@@ -34,7 +34,7 @@ public class StandEvent extends PlayerEvent {
      * This Event does not have a result.
      */
     public static class StandUnsummonedEvent extends StandEvent {
-        public StandUnsummonedEvent(PlayerEntity player, @Nullable AbstractStandEntity stand) {
+        public StandUnsummonedEvent(Player player, @Nullable AbstractStandEntity stand) {
             super(player, stand);
         }
     }
@@ -48,7 +48,7 @@ public class StandEvent extends PlayerEvent {
      */
     @Cancelable
     public static class StandSummonedEvent extends StandEvent {
-        public StandSummonedEvent(PlayerEntity player, AbstractStandEntity stand) {
+        public StandSummonedEvent(Player player, AbstractStandEntity stand) {
             super(player, stand);
         }
     }
@@ -60,18 +60,18 @@ public class StandEvent extends PlayerEvent {
      * This Event does not have a result.
      */
     public static class MasterDeathEvent extends StandEvent {
-        public MasterDeathEvent(PlayerEntity player, @Nullable AbstractStandEntity stand) {
+        public MasterDeathEvent(Player player, @Nullable AbstractStandEntity stand) {
             super(player, stand);
         }
     }
 
     /**
-     * Fired when an {@link AbstractStandEntity} is removed from the {@link net.minecraft.world.World}.
+     * Fired when an {@link AbstractStandEntity} is removed from the {@link net.minecraft.world.level.Level}.
      * You should check if the {@link AbstractStandEntity} provided in this event is <code>null</code> as it can be dead.
      * This Event does not have a result.
      */
     public static class StandRemovedEvent extends StandEvent {
-        public StandRemovedEvent(PlayerEntity player, @Nullable AbstractStandEntity stand) {
+        public StandRemovedEvent(Player player, @Nullable AbstractStandEntity stand) {
             super(player, stand);
         }
     }
@@ -82,7 +82,7 @@ public class StandEvent extends PlayerEvent {
      * This Event does not have a result.
      */
     public static class StandTickEvent extends StandEvent {
-        public StandTickEvent(PlayerEntity player, AbstractStandEntity stand) {
+        public StandTickEvent(Player player, AbstractStandEntity stand) {
             super(player, stand);
         }
     }

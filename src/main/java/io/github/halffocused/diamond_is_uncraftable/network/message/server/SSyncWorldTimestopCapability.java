@@ -3,51 +3,51 @@ package io.github.halffocused.diamond_is_uncraftable.network.message.server;
 import io.github.halffocused.diamond_is_uncraftable.DiamondIsUncraftable;
 import io.github.halffocused.diamond_is_uncraftable.capability.WorldTimestopCapability;
 import io.github.halffocused.diamond_is_uncraftable.network.message.IMessage;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.nbt.INBT;
-import net.minecraft.network.PacketBuffer;
-import net.minecraft.world.World;
-import net.minecraft.world.DimensionType;
-import net.minecraft.world.server.ServerWorld;
-import net.minecraftforge.fml.network.NetworkDirection;
-import net.minecraftforge.fml.network.NetworkEvent;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
 public class SSyncWorldTimestopCapability implements IMessage<SSyncWorldTimestopCapability> {
-    private INBT data;
+    private Tag data;
 
     public SSyncWorldTimestopCapability() {
     }
 
-    private SSyncWorldTimestopCapability(CompoundNBT compoundNBT) {
+    private SSyncWorldTimestopCapability(CompoundTag compoundNBT) {
         data = compoundNBT;
     }
 
     public SSyncWorldTimestopCapability(WorldTimestopCapability props) {
-        data = WorldTimestopCapability.WORLD.getStorage().writeNBT(WorldTimestopCapability.WORLD, props, null);
+        data = WorldTimestopCapability.STORAGE.writeNBT(WorldTimestopCapability.WORLD, props, null);
     }
 
     @Override
-    public SSyncWorldTimestopCapability decode(PacketBuffer buffer) {
-        return new SSyncWorldTimestopCapability(buffer.readCompoundTag());
+    public SSyncWorldTimestopCapability decode(FriendlyByteBuf buffer) {
+        return new SSyncWorldTimestopCapability(buffer.readNbt());
     }
 
     @Override
     public void handle(SSyncWorldTimestopCapability message, Supplier<NetworkEvent.Context> ctx) {
         if (ctx.get().getDirection() == NetworkDirection.PLAY_TO_CLIENT) {
             ctx.get().enqueueWork(() -> {
-                World world = DiamondIsUncraftable.PROXY.getWorld();
+                Level world = DiamondIsUncraftable.PROXY.getWorld();
                 if(world == null) return;
-                WorldTimestopCapability.getLazyOptional(world).ifPresent(props -> WorldTimestopCapability.WORLD.getStorage().readNBT(WorldTimestopCapability.WORLD, props, null, message.data));
+                WorldTimestopCapability.getLazyOptional(world).ifPresent(props -> WorldTimestopCapability.STORAGE.readNBT(WorldTimestopCapability.WORLD, props, null, message.data));
             });
         }
         ctx.get().setPacketHandled(true);
     }
 
     @Override
-    public void encode(SSyncWorldTimestopCapability message, PacketBuffer buffer) {
-        buffer.writeCompoundTag((CompoundNBT) message.data);
+    public void encode(SSyncWorldTimestopCapability message, FriendlyByteBuf buffer) {
+        buffer.writeNbt((CompoundTag) message.data);
     }
 }

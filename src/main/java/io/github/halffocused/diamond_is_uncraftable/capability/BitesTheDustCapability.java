@@ -3,18 +3,17 @@ package io.github.halffocused.diamond_is_uncraftable.capability;
 import io.github.halffocused.diamond_is_uncraftable.DiamondIsUncraftable;
 import io.github.halffocused.diamond_is_uncraftable.network.message.server.SSyncBitesTheDustCapabilityPacket;
 import io.github.halffocused.diamond_is_uncraftable.network.message.server.SSyncTimestopCapabilityPacket;
-import net.minecraft.entity.Entity;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.nbt.INBT;
-import net.minecraft.nbt.ListNBT;
-import net.minecraft.util.Direction;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.core.Direction;
 import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.CapabilityInject;
 import net.minecraftforge.common.capabilities.CapabilityManager;
+import net.minecraftforge.common.capabilities.CapabilityToken;
 import net.minecraftforge.common.capabilities.ICapabilitySerializable;
-import net.minecraftforge.common.util.Constants;
 import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.fml.network.PacketDistributor;
+import net.minecraftforge.network.PacketDistributor;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -24,9 +23,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import static io.github.halffocused.diamond_is_uncraftable.util.Util.Null;
 
 @SuppressWarnings("unused")
-public class BitesTheDustCapability implements ICapabilitySerializable<INBT> {
-    @CapabilityInject(BitesTheDustCapability.class)
-    public static final Capability<BitesTheDustCapability> BITES_THE_DUST = Null();
+public class BitesTheDustCapability implements ICapabilitySerializable<Tag> {
+    public static final Capability<BitesTheDustCapability> BITES_THE_DUST = CapabilityManager.get(new CapabilityToken<>(){});
+    public static CapStorage<BitesTheDustCapability> STORAGE;
     private Entity entity;
     private double posX;
     private double posY;
@@ -61,19 +60,19 @@ public class BitesTheDustCapability implements ICapabilitySerializable<INBT> {
     }
 
     public static void register() {
-        CapabilityManager.INSTANCE.register(BitesTheDustCapability.class, new Capability.IStorage<BitesTheDustCapability>() {
+        STORAGE = new CapStorage<BitesTheDustCapability>() {
             @Override
-            public INBT writeNBT(Capability<BitesTheDustCapability> capability, BitesTheDustCapability instance, Direction side) {
-                CompoundNBT nbt = new CompoundNBT();
-                nbt.putDouble("posX", instance.getPosX());
-                nbt.putDouble("posY", instance.getPosY());
-                nbt.putDouble("posZ", instance.getPosZ());
+            public Tag writeNBT(Capability<BitesTheDustCapability> capability, BitesTheDustCapability instance, Direction side) {
+                CompoundTag nbt = new CompoundTag();
+                nbt.putDouble("posX", instance.getX());
+                nbt.putDouble("posY", instance.getY());
+                nbt.putDouble("posZ", instance.getZ());
                 nbt.putDouble("motionX", instance.getMotionX());
                 nbt.putDouble("motionY", instance.getMotionY());
                 nbt.putDouble("motionZ", instance.getMotionZ());
                 nbt.putFloat("rotationYaw", instance.getRotationYaw());
                 nbt.putFloat("rotationPitch", instance.getRotationPitch());
-                nbt.putFloat("rotationYawHead", instance.getRotationYawHead());
+                nbt.putFloat("rotationYawHead", instance.getYHeadRot());
                 nbt.putFloat("fallDistance", instance.getFallDistance());
                 nbt.putInt("fuse", instance.getFuse());
                 nbt.putInt("fire", instance.getFire());
@@ -86,8 +85,8 @@ public class BitesTheDustCapability implements ICapabilitySerializable<INBT> {
             }
 
             @Override
-            public void readNBT(Capability<BitesTheDustCapability> capability, BitesTheDustCapability instance, Direction side, INBT nbt) {
-                CompoundNBT compoundNBT = (CompoundNBT) nbt;
+            public void readNBT(Capability<BitesTheDustCapability> capability, BitesTheDustCapability instance, Direction side, Tag nbt) {
+                CompoundTag compoundNBT = (CompoundTag) nbt;
                 instance.posX = (compoundNBT.getDouble("posX"));
                 instance.posY = (compoundNBT.getDouble("posY"));
                 instance.posZ = (compoundNBT.getDouble("posZ"));
@@ -106,26 +105,26 @@ public class BitesTheDustCapability implements ICapabilitySerializable<INBT> {
                 instance.fateTicks = (compoundNBT.getInt("fateTicks"));
                 instance.isMaster = (compoundNBT.getBoolean("isMaster"));
             }
-        }, () -> new BitesTheDustCapability(Null()));
+        };
     }
 
     public Entity getEntity() {
         return entity;
     }
 
-    public double getPosX() {
+    public double getX() {
         return posX;
     }
 
-    public double getPosY() {
+    public double getY() {
         return posY;
     }
 
-    public double getPosZ() {
+    public double getZ() {
         return posZ;
     }
 
-    public void setPosition(double posX, double posY, double posZ) {
+    public void setPos(double posX, double posY, double posZ) {
         this.posX = posX;
         this.posY = posY;
         this.posZ = posZ;
@@ -144,7 +143,7 @@ public class BitesTheDustCapability implements ICapabilitySerializable<INBT> {
         return motionZ;
     }
 
-    public void setMotion(double motionX, double motionY, double motionZ) {
+    public void setDeltaMovement(double motionX, double motionY, double motionZ) {
         this.motionX = motionX;
         this.motionY = motionY;
         this.motionZ = motionZ;
@@ -159,11 +158,11 @@ public class BitesTheDustCapability implements ICapabilitySerializable<INBT> {
         return rotationPitch;
     }
 
-    public float getRotationYawHead() {
+    public float getYHeadRot() {
         return rotationYawHead;
     }
 
-    public void setRotation(float rotationYaw, float rotationPitch, float rotationYawHead) {
+    public void setRot(float rotationYaw, float rotationPitch, float rotationYawHead) {
         this.rotationYaw = rotationYaw;
         this.rotationPitch = rotationPitch;
         this.rotationYawHead = rotationYawHead;
@@ -326,7 +325,7 @@ public class BitesTheDustCapability implements ICapabilitySerializable<INBT> {
 
     public void onDataUpdated() {
         if (entity != null)
-            if (!entity.world.isRemote)
+            if (!entity.level.isClientSide)
                 DiamondIsUncraftable.INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> entity), new SSyncBitesTheDustCapabilityPacket(this));
     }
 
@@ -356,12 +355,12 @@ public class BitesTheDustCapability implements ICapabilitySerializable<INBT> {
     }
 
     @Override
-    public INBT serializeNBT() {
-        return BITES_THE_DUST.getStorage().writeNBT(BITES_THE_DUST, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null);
+    public Tag serializeNBT() {
+        return STORAGE.writeNBT(BITES_THE_DUST, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null);
     }
 
     @Override
-    public void deserializeNBT(INBT nbt) {
-        BITES_THE_DUST.getStorage().readNBT(BITES_THE_DUST, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null, nbt);
+    public void deserializeNBT(Tag nbt) {
+        STORAGE.readNBT(BITES_THE_DUST, holder.orElseThrow(() -> new IllegalArgumentException("LazyOptional is empty!")), null, nbt);
     }
 }
